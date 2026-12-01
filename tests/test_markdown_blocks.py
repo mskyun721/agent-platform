@@ -77,5 +77,61 @@ class TestRenderHtml(unittest.TestCase):
         self.assertIn("<ol>", html)
 
 
+_DRAWIO_PARAMS = (
+    '<ac:parameter ac:name="simple">0</ac:parameter>'
+    '<ac:parameter ac:name="border">true</ac:parameter>'
+    '<ac:parameter ac:name="viewerToolbar">true</ac:parameter>'
+    '<ac:parameter ac:name="fitWindow">false</ac:parameter>'
+    '<ac:parameter ac:name="lbox">true</ac:parameter>'
+    '<ac:parameter ac:name="revision">1</ac:parameter>'
+)
+
+
+class TestRenderStorageDrawio(unittest.TestCase):
+    def test_drawio_reference_becomes_drawio_macro(self) -> None:
+        out = mb.render_storage(mb.parse("![흐름](drawio:FLOW.drawio)\n"))
+        self.assertEqual(
+            out,
+            '<ac:structured-macro ac:name="drawio" ac:schema-version="1">'
+            '<ac:parameter ac:name="diagramName">FLOW.drawio</ac:parameter>'
+            f"{_DRAWIO_PARAMS}</ac:structured-macro>",
+        )
+
+    def test_underscored_name_is_not_emphasised_or_linked(self) -> None:
+        out = mb.render_storage(mb.parse("![x](drawio:_my_flow_.drawio)\n"))
+        self.assertIn('<ac:parameter ac:name="diagramName">_my_flow_.drawio</ac:parameter>', out)
+        self.assertNotIn("<em>", out)
+        self.assertNotIn("<a ", out)
+
+    def test_xml_special_chars_in_name_are_escaped(self) -> None:
+        out = mb.render_storage(mb.parse('![x](drawio:a&b<"c>.drawio)\n'))
+        self.assertIn('<ac:parameter ac:name="diagramName">a&amp;b&lt;&quot;c&gt;.drawio</ac:parameter>', out)
+        self.assertNotIn("<\"c>", out)
+
+    def test_inline_reference_stays_inside_paragraph(self) -> None:
+        out = mb.render_storage(mb.parse("see ![d](drawio:FLOW.drawio) here\n"))
+        self.assertTrue(out.startswith("<p>see "))
+        self.assertIn('<ac:structured-macro ac:name="drawio" ac:schema-version="1">', out)
+        self.assertTrue(out.endswith(" here</p>"))
+
+    def test_non_drawio_extension_is_not_a_macro(self) -> None:
+        out = mb.render_storage(mb.parse("![x](drawio:FLOW.png)\n"))
+        self.assertNotIn('ac:name="drawio"', out)
+        self.assertNotIn("<a ", out)  # unsafe scheme keeps the label only
+
+    def test_code_span_keeps_reference_literal(self) -> None:
+        out = mb.render_storage(mb.parse("`![x](drawio:FLOW.drawio)`\n"))
+        self.assertIn("<code>![x](drawio:FLOW.drawio)</code>", out)
+        self.assertNotIn("structured-macro", out)
+
+    def test_attachment_image_unchanged(self) -> None:
+        out = mb.render_storage(mb.parse("![x](attachment:flow.png)\n"))
+        self.assertEqual(out, '<p><ac:image ac:width="1200"><ri:attachment ri:filename="flow.png" /></ac:image></p>')
+
+    def test_local_html_view_shows_name_instead_of_macro(self) -> None:
+        out = mb.render_html(mb.parse("![x](drawio:FLOW.drawio)\n"))
+        self.assertEqual(out, "<p><code>drawio: FLOW.drawio</code></p>")
+
+
 if __name__ == "__main__":
     unittest.main()

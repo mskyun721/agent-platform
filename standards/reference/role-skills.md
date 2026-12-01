@@ -52,8 +52,19 @@ reviewer의 메인으로 쓰지 않는다. 보안/API 전용 스킬이 설치됐
   대체하지 않는다. 무조건 삭제하거나 한 줄로 압축하지 않으며 역할 밖으로 활성
   상태를 지속시키지 않는다. 실제 단순화 결정과 검증 결과를 Skill Usage에 기록한다.
 
-- drawio-skill: 이미 있는 FLOW.drawio 의 수정·검사·텍스트 뷰 변환에만 사용한다(신규 생성하지 않음). Claude/Codex의
+- drawio-skill: 이미 있는 FLOW.drawio 의 수정·검사·텍스트 뷰 변환과, 사용자가 요청한 다이어그램의 신규 작성에 사용한다.
+  기획·구현 흐름에서 FLOW.drawio 를 자동으로 새로 만들지는 않는다(planner 는 PRD §6 텍스트/mermaid). Claude/Codex의
   프로젝트 스킬 또는 플랫폼 관리 패키지를 확인한다. 실제 validate 결과를 남긴다.
+  다이어그램(아키텍처·리소스·FLOW 등)을 그리거나 고칠 때는 항상 다음 선 규칙을 지키고, 렌더 이미지를 직접
+  확인해 위반이 없을 때만 게시한다: 선(엣지)은 글자·아이콘·다른 도형·상자(그룹) 테두리와 겹치지 않는다.
+  엣지는 직교(orthogonal)에 exit/entry 지점과 waypoint 를 명시하고, 선끼리의 불필요한 교차·중첩을 피한다.
+  그룹 경계를 넘는 선의 라벨은 경계와 아이콘 사이 구간에 둔다. 선이 라벨을 가리면 라벨이나 경로를 옮긴다.
+- api-flow-page: 사용자가 특정 API 의 서비스 로직을 "플로우차트 + 단계별 아키텍처 구성도" 형식으로 요청할 때만 쓴다
+  (역할 무관, 자동 실행 없음). 실제 코드 경로를 graphify 로 확인해 단계를 나누고, `model.json` 하나에서 완성 구성도·
+  플로우차트·단계별 그림(그 단계가 다루는 부분만 주황, 아직 지나지 않은 부분은 회색 점선)을 `stepframes.py` 로 만든다.
+  원본은 `{TARGET_PROJECT}/docs/specs/<slug>/flow/`(`model.json`, `*.drawio`, `page.md`)에 두고 Confluence 는 게시 결과물로
+  취급한다. `stepframes.py --check` 와 drawio-skill `validate.py` 결과, 렌더로 직접 본 그림을 보고에 남긴다.
+  drawio-skill 에 의존한다. 게시는 standards/reference/confluence-integration.md 의 "API 서비스 흐름 페이지"를 따른다.
 - graphify: 기존 코드 탐색 시 CLI와 graphify-out/graph.json을 모두 확인한다.
   스킬 미노출이어도 CLI 직접 사용은 가능하며 manual로 기록한다. 그래프가 없거나
   오래됐으면 rg/직접 코드 확인으로 대체하고 결과를 사실로 재확인한다.

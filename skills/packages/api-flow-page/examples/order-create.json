@@ -1,0 +1,75 @@
+{
+  "name": "order-create",
+  "title": "주문 생성 API (POST /orders)",
+  "badge_on": "svc",
+  "legend": {"x": 520, "y": 566},
+  "texts": [{"text": "HTTPS", "x": 128, "y": 428}],
+  "steps": [
+    {"key": "01", "title": "요청 수신·인증", "call": "POST /orders → OrderController.create()", "extra": ["cli"]},
+    {"key": "02", "title": "요청 검증", "call": "OrderValidator.validate()"},
+    {"key": "03", "title": "주문 생성 시작", "call": "OrderService.create()"},
+    {"key": "04", "title": "쿠폰 차감", "call": "CouponClient.redeem()", "when": "쿠폰 코드가 있을 때", "badge": "04 단계 · 쿠폰 있을 때"},
+    {"key": "05", "title": "결제 승인", "call": "PaymentClient.approve()"},
+    {"key": "06", "title": "주문 저장", "call": "OrderRepository.save()"},
+    {"key": "07", "title": "이벤트 발행", "call": "OrderEventPublisher.publish(OrderCreated)"},
+    {"key": "08", "title": "응답", "call": "201 Created", "extra": ["ctl", "cli", "c1"]}
+  ],
+  "nodes": [
+    {"id": "svc", "kind": "frame", "x": 20, "y": 30, "w": 760, "h": 380, "label": "order-service"},
+    {"id": "app", "parent": "svc", "kind": "group", "x": 40, "y": 64, "w": 720, "h": 170, "label": "애플리케이션"},
+    {"id": "infra", "parent": "svc", "kind": "panel", "x": 40, "y": 260, "w": 720, "h": 130, "label": "인프라 (DB · 메시지 브로커)"},
+    {"id": "clientz", "kind": "zone", "x": 20, "y": 440, "w": 220, "h": 100, "label": "호출자"},
+    {"id": "extz", "kind": "zone", "x": 820, "y": 30, "w": 200, "h": 380, "label": "외부 시스템"},
+    {"id": "ctl", "parent": "app", "x": 60, "y": 110, "w": 120, "h": 52, "label": ["OrderController", "~POST /orders"], "step": "01"},
+    {"id": "val", "parent": "app", "x": 210, "y": 110, "w": 120, "h": 52, "label": ["OrderValidator", "~validate()"], "step": "02"},
+    {"id": "osv", "parent": "app", "x": 360, "y": 110, "w": 120, "h": 52, "label": ["OrderService", "~create()"], "step": "03"},
+    {"id": "pay", "parent": "app", "x": 510, "y": 110, "w": 120, "h": 52, "label": ["PaymentClient", "~approve()"], "step": "05"},
+    {"id": "pub", "parent": "app", "x": 210, "y": 184, "w": 120, "h": 36, "label": "EventPublisher", "step": "07"},
+    {"id": "repo", "parent": "app", "x": 360, "y": 184, "w": 120, "h": 36, "label": "OrderRepository", "step": "06"},
+    {"id": "cpn", "parent": "app", "kind": "opt", "x": 510, "y": 184, "w": 120, "h": 36, "label": "CouponClient", "step": "04"},
+    {"id": "kafka", "parent": "infra", "kind": "store", "x": 210, "y": 300, "w": 120, "h": 64, "label": ["Kafka", "~order.created"], "step": "07"},
+    {"id": "db", "parent": "infra", "kind": "store", "x": 360, "y": 300, "w": 120, "h": 64, "label": ["orders", "~PostgreSQL"], "step": "06"},
+    {"id": "cli", "parent": "clientz", "x": 60, "y": 456, "w": 120, "h": 48, "label": ["Client", "~Bearer 토큰"]},
+    {"id": "pg", "parent": "extz", "x": 860, "y": 110, "w": 120, "h": 52, "label": ["PG", "~결제 승인 API"], "step": "05"},
+    {"id": "cps", "parent": "extz", "kind": "opt", "x": 860, "y": 184, "w": 120, "h": 36, "label": "쿠폰 서비스", "step": "04"}
+  ],
+  "edges": [
+    {"id": "c1", "from": "cli", "to": "ctl", "kind": "flow", "points": [[120, 456], [120, 162]], "step": "01"},
+    {"id": "f1", "from": "ctl", "to": "val", "kind": "flow", "points": [[180, 136], [210, 136]], "step": "02"},
+    {"id": "f2", "from": "val", "to": "osv", "kind": "flow", "points": [[330, 136], [360, 136]], "step": "03"},
+    {"id": "f3", "from": "osv", "to": "pay", "kind": "flow", "points": [[480, 136], [510, 136]], "step": "05"},
+    {"id": "f4", "from": "pay", "to": "pg", "kind": "flow", "points": [[630, 136], [860, 136]], "step": "05"},
+    {"id": "f5", "from": "osv", "to": "repo", "kind": "flow", "points": [[420, 162], [420, 184]], "step": "06"},
+    {"id": "f6", "from": "repo", "to": "db", "kind": "flow", "points": [[420, 220], [420, 300]], "step": "06"},
+    {"id": "f7", "from": "osv", "to": "pub", "kind": "flow", "points": [[360, 150], [345, 150], [345, 202], [330, 202]], "step": "07"},
+    {"id": "f8", "from": "pub", "to": "kafka", "kind": "flow", "points": [[270, 220], [270, 300]], "step": "07"},
+    {"id": "o1", "from": "osv", "to": "cpn", "kind": "optflow", "points": [[470, 162], [470, 173], [570, 173], [570, 184]], "step": "04"},
+    {"id": "o2", "from": "cpn", "to": "cps", "kind": "optflow", "points": [[630, 202], [860, 202]], "step": "04"}
+  ],
+  "flow": {
+    "nodes": [
+      {"id": "s", "type": "start", "label": "POST /orders"},
+      {"id": "n1", "step": "01", "label": "요청 수신·인증"},
+      {"id": "n2", "step": "02", "label": "요청 검증"},
+      {"id": "d1", "type": "decision", "label": "유효한 요청?"},
+      {"id": "e400", "type": "error", "label": "400 응답", "col": 1, "row": 3},
+      {"id": "n3", "step": "03", "label": "주문 생성 시작", "row": 4},
+      {"id": "d2", "type": "decision", "label": "쿠폰 코드 있음?", "row": 5},
+      {"id": "n4", "step": "04", "label": "쿠폰 차감", "col": 1, "row": 5},
+      {"id": "n5", "step": "05", "label": "결제 승인", "row": 6},
+      {"id": "d3", "type": "decision", "label": "승인 성공?", "row": 7},
+      {"id": "e402", "type": "error", "label": "쿠폰 복구 후 402 응답", "col": 1, "row": 7},
+      {"id": "n6", "step": "06", "label": "주문 저장", "row": 8},
+      {"id": "n7", "step": "07", "label": "이벤트 발행", "row": 9},
+      {"id": "n8", "type": "end", "step": "08", "label": "201 응답", "row": 10}
+    ],
+    "edges": [
+      {"from": "s", "to": "n1"}, {"from": "n1", "to": "n2"}, {"from": "n2", "to": "d1"},
+      {"from": "d1", "to": "e400", "label": "아니오"}, {"from": "d1", "to": "n3", "label": "예"},
+      {"from": "n3", "to": "d2"}, {"from": "d2", "to": "n4", "label": "예"}, {"from": "d2", "to": "n5", "label": "아니오"},
+      {"from": "n4", "to": "n5"}, {"from": "n5", "to": "d3"},
+      {"from": "d3", "to": "e402", "label": "아니오"}, {"from": "d3", "to": "n6", "label": "예"},
+      {"from": "n6", "to": "n7"}, {"from": "n7", "to": "n8"}
+    ]
+  }
+}

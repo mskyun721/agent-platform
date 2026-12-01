@@ -80,6 +80,12 @@ def test_inline_annotations_and_links():
     assert "snake_case" in plain(rich)
 
 
+def test_drawio_reference_stays_literal_text():
+    blocks = render("![흐름](drawio:FLOW.drawio)")
+    assert [b["type"] for b in blocks] == ["paragraph"]
+    assert plain(blocks[0]["paragraph"]["rich_text"]) == "![흐름](drawio:FLOW.drawio)"
+
+
 def test_rich_text_splits_at_2000_chars():
     assert len(notion_blocks.text_items("x" * MAX_TEXT)) == 1
     items = notion_blocks.text_items("x" * (MAX_TEXT + 1))

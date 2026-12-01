@@ -59,6 +59,7 @@ Markdown 텍스트를 Confluence storage format으로 자동 변환하여 단일
 - `parent_title` 은 대상 스페이스 내 **정확히 일치하는** 기존 페이지 제목이어야 한다 (대소문자 구분).
 - 같은 제목의 페이지가 이미 존재하면 에러 반환 (덮어쓰지 않음).
 - 성공 시 `{"title", "page_id", "url"}` 반환.
+- 본문 첨부 참조(`confluence_create_page`·`confluence_update_page` 공통): `![alt](attachment:flow.png)` → 이미지(`ac:image`), `![alt](drawio:FLOW.drawio)` → draw.io 매크로(`ac:structured-macro ac:name="drawio"`, `diagramName=FLOW.drawio`). draw.io 매크로는 그 페이지에 같은 이름의 첨부(`confluence_attach_file`)와 draw.io for Confluence 앱이 있어야 그려진다. 이름이 `.drawio` 로 끝나지 않으면 매크로가 아니라 alt 텍스트만 남는다. 문단에 참조만 있으면 블록 매크로, 문장 속이면 인라인으로 들어간다. Notion 변환과 로컬 `REVIEW-VIEW.html` 에서는 각각 원문 텍스트, `drawio: <이름>` 으로 표시된다.
 
 ### confluence_update_page
 
@@ -89,7 +90,7 @@ confluence_sync_feature(space_key, parent_title, feature_name, overview=True, at
 `root`(프로젝트 경로 또는 등록 ID, 생략 시 활성 target)의 `docs/<type>/<feature_name>/` 를 Confluence 로 올린다. `feature_name`에 `/`가 포함되면 (`<type>/<name>`, 예: `fix/login-bug`) `docs/<feature_name>/`, 아니면 `docs/features/<feature_name>/`.
 - `overview=True`(기본): `parent_title` 아래에 **feature 개요 페이지**(제목 = feature 이름)를 먼저 만든다. 내용은 PRD 의 `## 검토 요청` 표, `개요`·`범위`·`API 요약`·`처리 흐름` 절, FLOW.drawio 를 Mermaid 텍스트로 바꾼 코드 블록, 문서 목록이다 — 로컬 `REVIEW-VIEW.html` 과 같은 원본에서 나온다.
 - 각 `.md` 는 `file.stem` 을 제목으로 개요 페이지의 **자식 페이지**가 된다 (`overview=False` 면 예전처럼 `parent_title` 바로 아래).
-- `attach_flow=True`(기본): `FLOW.drawio` 를 개요 페이지에 **첨부**한다(REST v1 attachment). draw.io 매크로로 인라인 표시하려면 Confluence 에 draw.io 앱이 있어야 하며, 매크로 삽입은 자동화하지 않는다(아래 "필요한 것").
+- `attach_flow=True`(기본): `FLOW.drawio` 를 개요 페이지에 **첨부**한다(REST v1 attachment). draw.io 매크로로 인라인 표시하려면 Confluence 에 draw.io 앱이 있어야 하며, sync 는 매크로를 자동 삽입하지 않는다(아래 "필요한 것"). 단일 페이지 본문에는 `![흐름](drawio:FLOW.drawio)` 로 직접 넣을 수 있다(위 `confluence_create_page`).
 - 변환: 제목·문단·목록·코드 외에 **표 → Confluence 표**, **`- [ ]` → task list**, **인용 → blockquote** 가 지원된다. Mermaid 코드는 `language=mermaid` 코드 매크로(텍스트)로 들어간다.
 - 개별 파일 실패 시에도 나머지 파일은 계속 처리. 개요 페이지 생성 실패 시 자식 페이지는 `parent_title` 아래로 간다.
 - 보내지 않는 파일: 심링크이거나 feature 디렉터리 밖을 가리키는 `.md`/`FLOW.drawio`, 그리고 고신뢰 비밀 패턴(PEM private key 헤더, AWS access key, GitHub·GitLab·Notion·Slack·Atlassian 토큰, Google API key, OpenAI·Anthropic `sk-` 키, Stripe 키, JWT, URL 안의 `user:pass@` 형태)이 있는 파일. `results[]`(또는 `attachments[]`)에 `{"file", "status": "skipped", "error": "symlink or outside feature directory" | "secret pattern detected: <kind>, …"}` 로 남고 값은 어디에도 나오지 않는다. 비밀이 있는 `PRD.md` 는 개요에 `_PRD.md 제외 (비밀값 의심)_` 로, 그런 FLOW 는 흐름 절 없이 나온다. `publish --dry-run` 의 `skipped` 목록과 같다. 일반 파일 출력은 바뀌지 않는다. 일반 문장(`password: 8자 이상`, `Bearer <token>`, `ghp_xxx`, `postgres://user:<password>@db` 같은 예시)은 걸리지 않는다.
@@ -117,6 +118,19 @@ agent-platform-agent publish --spec-index [--adopt-from OLD_ID] [--dry-run] [--r
 - MCP `publish_spec` 은 dry-run 이 아니면 `confirm=true` 가 있어야 보낸다. 없으면 아무것도 보내지 않고 `status: confirmation_required` 와 계획(제목·대상·부모)을 돌려준다. `allow_draft` 는 dry-run 이어도 confirm 이 필요하다. CLI 는 사람이 직접 실행하므로 confirm 이 없다. Claude Code 에서는 `confirm=true`(또는 `allow_draft`)인 `publish_spec` 호출마다 PreToolUse hook 이 사용자에게 다시 묻는다(`scripts/sync_claude_settings.py` 가 `.claude/settings.json` 에 생성한다).
 - exit code(`--spec`/`--spec-index`): `published`·`planned` 0, `skipped`(대상 none·draft·비밀값·없는 SPEC 등) 3, `failed`·`{"error"}` 1. `publish <feature>` 의 exit code 는 바뀌지 않았다(skipped 0).
 - 결과: `{"feature": "specs/<slug>"|"specs/INDEX", "project_id", "target": "confluence", "status": "skipped"|"planned"|"confirmation_required"|"published"|"failed", "reason", "result": {"page_id", "url", "action": "created"|"updated", "version"?, "warning"?, "adopted_from"?} | {"code"?, "http_status"?, "found_project_id"?}}` (MCP 는 `confirmation_required` 도 있다)
+
+### API 서비스 흐름 페이지 (api-flow-page 스킬)
+
+사용자가 요청한 API 서비스 흐름 페이지는 `{TARGET_PROJECT}/docs/specs/<slug>/flow/` 의 `page.md` 와 `*.drawio` 로 만든다
+(형식·생성 절차는 `skills/packages/api-flow-page/SKILL.md`). 게시는 기존 단일 페이지 도구를 그대로 쓴다.
+
+- `confluence_create_page` 로 `page.md` 를 올리고, 본문이 `![..](drawio:<이름>.drawio)` 로 참조하는 파일을 모두
+  `confluence_attach_file` 로 그 페이지에 첨부한다. 첨부가 없는 참조는 빈 매크로로 보인다.
+- 대체 글자에 `[` `]` 를 쓰지 않는다(이미지 문법이 깨져 그림이 빠진다).
+- 이미 있는 페이지는 현재 본문·버전을 읽고 바뀐 부분만 `confluence_update_page` 로 고친다. 그림만 바뀌면 같은 이름으로
+  다시 첨부한다.
+- `confluence_sync_feature`·`publish_spec` 은 `flow/` 를 읽지 않는다. 이 페이지는 SPEC 페이지와 별개의 페이지다.
+- 원격 쓰기이므로 대상 스페이스·부모 페이지를 사용자에게 확인받은 뒤 보낸다.
 
 ### 결과 페이지 구조
 
