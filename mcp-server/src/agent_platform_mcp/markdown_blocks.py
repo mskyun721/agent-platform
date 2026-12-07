@@ -57,6 +57,35 @@ def _link(match: re.Match[str]) -> str:
     return f'<a href="{href}">{match.group(1)}</a>' if href is not None else match.group(1)
 
 
+# Matched against already HTML-escaped text, so the captured name is XML-safe as is.
+_DRAWIO_RE = re.compile(r"!\[[^\]]*\]\(drawio:([^)\s]+\.drawio)\)")
+# draw.io Cloud app macro; `diagramName` names a page attachment uploaded beforehand.
+_DRAWIO_PARAMS = (
+    ("simple", "0"),
+    ("border", "true"),
+    ("viewerToolbar", "true"),
+    ("fitWindow", "false"),
+    ("lbox", "true"),
+    ("revision", "1"),
+)
+
+
+def drawio_macro(escaped_name: str) -> str:
+    """Confluence storage `drawio` macro for an attachment name that is already XML-escaped."""
+    params = "".join(
+        f'<ac:parameter ac:name="{key}">{value}</ac:parameter>'
+        for key, value in (("diagramName", escaped_name), *_DRAWIO_PARAMS)
+    )
+    return f'<ac:structured-macro ac:name="drawio" ac:schema-version="1">{params}</ac:structured-macro>'
+
+
+# Only `drawio_macro` output can match: user text reaching here is already HTML-escaped.
+_DRAWIO_MACRO_RE = re.compile(
+    r'<ac:structured-macro ac:name="drawio" ac:schema-version="1">'
+    r'<ac:parameter ac:name="diagramName">([^<]*)</ac:parameter>.*?</ac:structured-macro>'
+)
+
+
 def inline(text: str) -> str:
     """Inline Markdown → HTML for one line (escapes HTML first)."""
     result = html.escape(text)
@@ -64,10 +93,16 @@ def inline(text: str) -> str:
     codes: list[str] = []
 
     def keep(m: re.Match[str]) -> str:
-        codes.append(f"<code>{m.group(1)}</code>")
+        return keep_raw(f"<code>{m.group(1)}</code>")
+
+    def keep_raw(fragment: str) -> str:
+        codes.append(fragment)
         return f"\x00{len(codes) - 1}\x00"
 
     result = re.sub(r"`([^`]+)`", keep, result)
+    # `![alt](drawio:FLOW.drawio)` embeds an attached diagram; lifted out like code spans so
+    # emphasis and the link pass never touch the file name.
+    result = _DRAWIO_RE.sub(lambda m: keep_raw(drawio_macro(m.group(1))), result)
     result = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", result)
     result = re.sub(r"__(.+?)__", r"<strong>\1</strong>", result)
     result = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", result)
@@ -267,6 +302,10 @@ def render_storage(blocks: list[Block]) -> str:
         if kind == "heading":
             parts.append(f"<h{block['level']}>{inline(block['text'])}</h{block['level']}>")
         elif kind == "para":
+            # A paragraph that is only a draw.io reference becomes a block-level macro.
+            if len(block["lines"]) == 1 and _DRAWIO_RE.fullmatch(html.escape(block["lines"][0].strip())):
+                parts.append(inline(block["lines"][0].strip()))
+                continue
             parts.append(f"<p>{'<br />'.join(inline(l) for l in block['lines'])}</p>")
         elif kind in ("ul", "ol"):
             parts.append(f"<{kind}>")
@@ -331,4 +370,5 @@ def render_html(blocks: list[Block]) -> str:
             parts.append(f"<blockquote><p>{'<br>'.join(inline(l) for l in block['lines'])}</p></blockquote>")
         elif kind == "hr":
             parts.append("<hr>")
-    return "\n".join(parts)
+    # Browsers cannot run the Confluence draw.io macro; show the attachment name instead.
+    return _DRAWIO_MACRO_RE.sub(r"<code>drawio: \1</code>", "\n".join(parts))

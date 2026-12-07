@@ -536,6 +536,8 @@ def confluence_create_page(
     """Create a Confluence Cloud page under a given parent page.
 
     Converts body_markdown (Markdown text) to Confluence storage format automatically.
+    `![alt](attachment:f.png)` embeds an attached image; `![alt](drawio:FLOW.drawio)` embeds a
+    draw.io macro for that attachment (attach it first; needs the draw.io app).
     Requires env vars: CONFLUENCE_URL, CONFLUENCE_EMAIL, CONFLUENCE_API_TOKEN.
     Returns {title, page_id, url} on success, or {error: "..."} on failure.
     Duplicate page titles result in an error — no overwrite.
@@ -562,6 +564,8 @@ def confluence_attach_file(page_id: str, file_path: str) -> dict[str, Any]:
 @mcp.tool()
 def confluence_update_page(page_id: str, body_markdown: str, title: str = "") -> dict[str, Any]:
     """Replace the body of an existing Confluence page/draft by ID with Markdown.
+
+    Markdown syntax as confluence_create_page (incl. `![alt](drawio:FLOW.drawio)`).
 
     Empty title keeps the current title (an untitled draft needs one). page_id must be a
     decimal Confluence id. Only a current page or a draft is written: a trashed, archived or

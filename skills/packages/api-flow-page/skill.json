@@ -1,0 +1,9 @@
+{
+  "id": "api-flow-page",
+  "version": "1.0.0",
+  "supports": ["claude", "codex"],
+  "depends_on": ["drawio-skill"],
+  "requires_tools": ["Bash", "Read", "Write"],
+  "source": "platform-authored; step-by-step API flow page format (flowchart + per-step architecture frames)",
+  "license": "MIT"
+}

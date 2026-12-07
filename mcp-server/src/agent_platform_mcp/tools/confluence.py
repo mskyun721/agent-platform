@@ -346,6 +346,8 @@ def create_page(
     """Create a new Confluence Cloud page under the specified parent page.
 
     Converts body_markdown (Markdown text) to Confluence storage format.
+    `![alt](attachment:f.png)` embeds an image attachment and `![alt](drawio:FLOW.drawio)` a
+    draw.io macro for that attachment (needs the file attached and the draw.io app).
     Returns {"title", "page_id", "url"} on success, or {"error": "..."} on failure.
     Duplicate page titles result in an error (no overwrite).
     """
@@ -567,6 +569,8 @@ def _put_page(base_url: str, headers: dict, page_id: str, current: dict[str, Any
 
 def update_page(page_id: str, body_markdown: str, title: str = "") -> dict[str, Any]:
     """Replace the body of an existing page (or draft) by ID with converted Markdown.
+
+    Markdown follows `create_page` (incl. `![alt](drawio:FLOW.drawio)` draw.io macros).
 
     An empty title keeps the current one (re-read on a retry); an untitled draft needs a title.
     Only a current page or a draft is written: a trashed, archived or otherwise non-current page

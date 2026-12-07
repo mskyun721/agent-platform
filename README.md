@@ -9,7 +9,7 @@ Claude Code / Codex / Gemini CLI / Copilot CLI 로 대상 백엔드 프로젝트
 
 | 항목 | 현재 |
 |---|---|
-| 테스트 | `uv --directory ./mcp-server run --locked --dev python -m pytest -q ../tests` → 1178 passed, 550 subtests passed (2026-11-23) |
+| 테스트 | `uv --directory ./mcp-server run --locked --dev python -m pytest -q ../tests` → 1196 passed, 550 subtests passed (2026-12-02) |
 | CI | GitHub Actions `Platform Tests` — `main` push·PR 에서 잠금 의존성으로 전체 테스트, 생성 파일 drift 검사, 빈 checkout 에서 `setup.sh` 실행 |
 | 외부 CLI | Claude Code / Codex (공통 CLI·관측·평가), Gemini CLI / Copilot CLI (호스트·wrapper, 세션 관측 미지원) |
 | MCP 툴 | 63개 (`standards/reference/mcp-tools.md`) |
@@ -373,7 +373,7 @@ planner 역할로 payment-cancel 기획해줘. root 는 service-a.
 
 API 선작성은 [API 계약 정책](standards/api-contract.md)을 따른다. 사내 응답 계약·BE 직렬화·Apidog 규약을 반영해 단건 직접 응답, 목록 봉투, null/배열/boolean, named schema, 권한 확장을 명시한다. 날짜 형식 등 원문 간 차이와 기존 API 전환 예외도 정책에 기록한다. 실제 HTTP 및 Apidog 왕복 검증은 별도 실행 증거가 필요하며, 정책 적용만으로 자동 통과하지 않는다.
 
-서비스 흐름은 PRD §6 에 텍스트·mermaid 로 적는다. 이미 있는 FLOW.drawio 만 drawio-skill(관리형 스킬, §10)로 수정·검사·변환한다. draw.io 앱은 쓰지 않는다 — XML 작성·`validate.py` 검사·`build --from graph` 배치까지 앱 없이 되고, 보기는 diagrams.net 웹/VS Code 확장. 읽을 때는 `drawio2mermaid.py` 로 텍스트 뷰를 얻고 PRD §6.0a 에 붙인다(IDE 미리보기용). REVIEW-VIEW.html 은 같은 변환으로 흐름을 그린다.
+서비스 흐름은 PRD §6 에 텍스트·mermaid 로 적는다. 이미 있는 FLOW.drawio 는 drawio-skill(관리형 스킬, §10)로 수정·검사·변환하고, 그림을 새로 그리는 것은 사용자가 요청할 때만 한다(API 서비스 흐름 페이지는 아래 `api-flow-page`). draw.io 앱은 쓰지 않는다 — XML 작성·`validate.py` 검사·`build --from graph` 배치까지 앱 없이 되고, 보기는 diagrams.net 웹/VS Code 확장. 읽을 때는 `drawio2mermaid.py` 로 텍스트 뷰를 얻고 PRD §6.0a 에 붙인다(IDE 미리보기용). REVIEW-VIEW.html 은 같은 변환으로 흐름을 그린다.
 
 Confluence 로 올릴 때(`confluence_sync_feature`, env 필요)는 feature 개요 페이지(검토 요청·개요·범위·API 요약·흐름 텍스트) 아래에 문서별 자식 페이지가 생기고 FLOW.drawio 가 개요 페이지에 첨부된다. 표·체크리스트·인용이 Confluence 표·task list·blockquote 로 변환된다. 상세와 필요 설정: `standards/reference/confluence-integration.md`.
 
@@ -951,6 +951,14 @@ Codex용 `.agents/skills/`는 `scripts/setup.sh`가 생성한다(gitignore). 글
 기존 추출 도구를 우선 사용하고, 필요하고 허용된 경우에만 pypdf를 임시 venv에 설치한다.
 저장소에 포함된 native 사본이며 managed registry 활성화나 실제 수행 성공을 뜻하지 않는다.
 예: `docs/research 의 pdf 분석해줘`.
+
+`api-flow-page`는 API 하나의 서비스 로직을 **플로우차트 + 단계별 아키텍처 구성도** 페이지로 만드는 스킬이다(플랫폼
+직접 작성, drawio-skill 의존). 같은 아키텍처 그림을 단계마다 다시 그려 그 단계가 다루는 구성요소만 주황으로, 아직
+지나지 않은 부분은 회색 점선으로 보여 준다. 사용자가 요청할 때만 만들고, 원본(`model.json`, `*.drawio`, `page.md`)은
+대상 프로젝트의 `docs/specs/<slug>/flow/` 에 둔다. Confluence 페이지는 게시 결과물이다.
+`python3 skills/packages/api-flow-page/scripts/stepframes.py model.json -o flow/ --page flow/page.md` 로 그림과 본문 뼈대를
+만든다. 새로 추가된 패키지는 `apa skill enable api-flow-page <project_id>`(또는 `scripts/setup.sh`)로 켠다.
+예: `주문 생성 API 서비스 흐름 페이지 만들어줘`, `api-flow-page로 인증서 발급 API 흐름 그려줘`.
 
 Codex에서는 다음 턴부터 새 스킬을 확인할 수 있다. 기존 Claude 세션에서 보이지 않으면
 새 세션을 시작한다. 예: `search-first로 도입 대안 비교해줘`,
