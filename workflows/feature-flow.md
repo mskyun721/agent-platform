@@ -31,4 +31,4 @@ backend/reviewer/security/dba/qa 인계는 target 루트 `ARCHITECTURE.md` 존�
 - 3회 이상 반복 반려 → 사용자 개입 요청
 
 ## Logging
-모든 phase 시작/완료는 TASK.md 체크박스 갱신과 conventional commit으로 기록한다.
+모든 phase 시작/완료는 TASK.md 체크박스 갱신으로 기록한다. 커밋은 사용자가 명시적으로 요청한 경우에만 한다.

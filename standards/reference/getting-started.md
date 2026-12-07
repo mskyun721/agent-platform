@@ -52,7 +52,7 @@ apa project-workspace add ~/Work                   # 프로젝트를 둘 상위 
 
 - 목록은 `.agent-projects.json` 의 `projects`, 기본 대상은 `default` 다. 직접 편집하지 말고 위 명령을 쓴다.
 - workspace 추가와 workspace 밖 경로 등록은 사람이 CLI 로만 한다. AI(MCP)는 범위를 넓힐 수 없다.
-- 기본이 아닌 프로젝트는 요청할 때 이름을 말하면 된다: "service-backup 프로젝트에서 …", CLI 는 `--root service-backup`.
+- 기본이 아닌 프로젝트는 요청할 때 이름을 말하면 된다: "service-b 프로젝트에서 …", CLI 는 `--root service-b`.
 - 새 Spring 프로젝트를 만들 때는 AI 세션에서 `/init-project <이름> <패키지>`.
 - 대상 프로젝트에는 구조 규칙 문서가 필요하다: `cp templates/ARCHITECTURE.md <대상>/ARCHITECTURE.md` 후 실제 구조에 맞게 고친다.
 

@@ -1,7 +1,7 @@
 # API Contract Standard
 
 ## 기준과 적용 범위
-- 기준 원문 (확인: 2026-09-15): [응답 계약](https://internal.example.com/docs/api/1-response-contract/), [BE 직렬화 지침](https://internal.example.com/docs/api/2-be-serialization-recipe/), [Apidog 명세 규약](https://internal.example.com/docs/api/3-apidog-spec/).
+- 기준 원문: 사내 API 규약 3종(응답 계약, BE 직렬화 지침, Apidog 명세 규약). 사내 주소는 저장소에 적지 않는다.
 - 지원 대상 서비스의 신규·수정 API에 적용한다. 플랫폼 MCP 도구의 반환 dict를 HTTP 응답 DTO로 일괄 변경하지 않는다.
 - 기존 소비자가 있는 API는 호환성 영향과 전환 계획을 API-SPEC/DECISIONS에 기록하고 합의 후 변경한다.
 - 원문 간 차이: 날짜는 응답 계약의 `YYYY-MM-DD HH:mm:ss`를 기본으로 삼고 타임존을 명세한다. Apidog 문서의 ISO 8601 예시는 이를 덮어쓰지 않는다. 기존 ISO 8601 계약 유지 시 예외를 기록한다.
