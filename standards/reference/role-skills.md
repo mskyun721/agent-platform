@@ -9,9 +9,7 @@
 | 역할 | 메인 | 보조와 적용 조건 |
 |---|---|---|
 | orchestrator | 공통 역할 라우팅 (내장 지침) | 인계 완료 확인에 verification-before-completion |
-| investment | standards/agents/investment.md의 근거·반대 근거 검토 절차 | 코드 분석 시 graphify; 논문·공시 PDF 분석은 pdf-analyze; 완료 전 verification-before-completion; standards/reference/investment-development.md |
-| quant | standards/agents/quant.md의 전문 검토 절차 | graphify 코드 확인; 논문·공시 PDF 분석은 pdf-analyze; verification-before-completion; standards/reference/investment-development.md |
-| investment-risk | standards/agents/investment-risk.md의 전문 검토 절차 | graphify 코드 확인; 논문·공시 PDF 분석은 pdf-analyze; verification-before-completion; standards/reference/investment-development.md |
+| investment | standards/agents/investment.md의 근거·전략·위험 검토와 반대 검토 절차 | 코드 분석 시 graphify; 논문·공시 PDF 분석은 pdf-analyze; 완료 전 verification-before-completion; standards/reference/investment-development.md |
 | planner | 요구사항이 불명확하면 brainstorming, 계획 작성에는 writing-plans | 서비스 흐름은 PRD §6 텍스트/mermaid(drawio-skill 미사용); 기존 코드 분석은 graphify; 소속 기능 제안은 플랫폼 CLI `spec list`(스킬 아님) |
 | backend | 기능 구현은 test-driven-development, 버그/실패 재현은 systematic-debugging | 승인 계획 실행은 executing-plans; 영향 분석은 graphify; 흐름 수정은 drawio-skill; 리뷰 대응은 receiving-code-review; 완료 전 verification-before-completion |
 | reviewer | standards/agents/reviewer.md의 직접 코드 리뷰 절차 | graphify 영향 분석, verification-before-completion으로 증거 확인; 리뷰 피드백 검토 시 receiving-code-review |
@@ -100,7 +98,7 @@ skill.json/LICENSE에 보존한다. 원본 runtime 스크립트를 설치한 것
 | iterative-retrieval | 모든 역할: 맥락 부족·과도한 검색 결과 | graphify 우선, 최대 3회 기본 탐색/검토/질의 보완; 자동 위임 없음 |
 
 기존 메인 스킬을 교체하지 않는 조건부 보조 스킬이다. 공통 정책·산출물 경로·승인
-범위는 그대로 적용한다. 미구현 feedback/improvement CLI를 사용 가능하다고 보고하지
+범위는 그대로 적용한다. feedback/improvement CLI는 제거되었으므로 사용 가능하다고 보고하지
 않는다. 학습 후보는 현재 작업 문서에 기록하며 검토 전 규칙으로 적용하지 않는다.
 스킬 설치/활성화 해시는 로딩·사용·성공 증거와 다르다. 현재 세션에서 노출되지 않으면
 다음 턴/새 세션에서 확인하거나 해당 SKILL.md를 읽은 manual 모드로 명시한다.
@@ -110,7 +108,7 @@ skill.json/LICENSE에 보존한다. 원본 runtime 스크립트를 설치한 것
 | 후보 | 결정 | 적용 |
 |---|---|---|
 | whodb (clidey/whodb, Apache-2.0) | **설치** — `npm i -g @clidey/whodb`. MCP 서버 `whodb mcp serve --read-only` 를 Claude(플랫폼 `.mcp.json` `whodb`)와 Codex(`~/.codex/config.toml` `[mcp_servers.whodb]`)에 등록. 사용 절차는 관리형 패키지 `whodb-dba`(Claude·Codex 공통 SKILL.md) | dba Workflow 3(실측) 보조. 연결은 staging·Testcontainers 만, 접속 정보는 환경 변수·키링으로만. 사용자가 본 "query-optimizer/schema-designer" 에이전트는 clidey 저장소가 아니라 제3자 카탈로그(tonsofskills/ccpi) 것이라 vendoring 하지 않았다 |
-| redis-development (Redis 공식) | 보류 | 대상 프로젝트가 Redis 를 쓸 때 추가. service-a 는 PostgreSQL + jOOQ 뿐 |
+| redis-development (Redis 공식) | 보류 | 대상 프로젝트가 Redis 를 쓸 때 추가. |
 | Data (Anthropic) | 미적용 | SQL 작성·분석용. dba 튜닝 범위가 아니라 backend 의 search-first 후보로만 |
 
 ## security 모의 해킹 스킬 (2026-10-27 추가)

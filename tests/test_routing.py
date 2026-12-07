@@ -87,18 +87,18 @@ class BackendSelectionIntegrationTest(ActiveProjectTestCase):
         self.write_artifact('pay','TASK.md')
 
     def test_every_role_forwards_claude_and_model(self):
-        from agent_platform_mcp.tools import backend,plan,review,audit,qa,release,investment,quant,investment_risk
-        for module in (backend,plan,review,audit,qa,release,investment,quant,investment_risk):
+        from agent_platform_mcp.tools import backend,plan,review,audit,qa,release,investment
+        for module in (backend,plan,review,audit,qa,release,investment):
             with self.subTest(module=module.__name__):
-                options={'requirements':'fixture'} if module in (plan,investment,quant,investment_risk) else {}
-                if module in (investment,quant,investment_risk):options['as_of']='2026-09-25'
+                options={'requirements':'fixture'} if module in (plan,investment) else {}
+                if module is investment:options['as_of']='2026-09-25'
                 result=module.run('pay',cli='claude',model='model-test',dry_run=True,**options)
                 command=result['command']
                 self.assertEqual(command[:2],['claude','-p'])
                 self.assertEqual(command[command.index('--model')+1],'model-test')
                 self.assertNotIn('--dangerously-skip-permissions',command)
                 self.assertEqual(result['selection']['cli_source'],'explicit')
-                if module in (investment,quant,investment_risk):
+                if module is investment:
                     toolset=command[command.index('--tools')+1].split(',')
                     self.assertFalse(set(toolset)&{'Write','Edit','Bash'})
 

@@ -8,12 +8,12 @@
 
 | 역할 | 검토 질문 | 산출물 |
 |---|---|---|
-| investment | 왜 이 전략인가? 출처와 반대 근거는 무엇인가? | INVESTMENT-REPORT.md |
-| quant | 규칙이 측정 가능하고 백테스트·통계가 타당한가? | QUANT-REPORT.md |
-| investment-risk | 어떤 상황에서 손실이 커지고 어떤 통제가 빠졌는가? | INVESTMENT-RISK.md |
+| investment | 왜 이 전략인가(thesis)? 규칙이 측정 가능하고 백테스트·통계가 타당한가(strategy)? 어떤 상황에서 손실이 커지고 어떤 통제가 빠졌는가(risk)? | INVESTMENT-REPORT.md 2~4절 |
+| investment (challenge) | 새 세션·다른 backend 에서 보고서와 인용 출처만 보고 반박할 것은? | INVESTMENT-REPORT.md 5절 Counter-review |
 | planner | 검토 결과를 어떤 변경과 인수 기준으로 구현할 것인가? | PRD.md, TASK.md, API-SPEC.md (API 변경 시 openapi.yaml) |
 
-보고서는 target `docs/research/strategy-review/`에 저장한다. 각 역할은 독립적으로 실행할 수 있다.
+보고서는 target `docs/research/strategy-review/`에 저장한다. 관점은 한 번에 모두 또는 나눠서 요청할 수 있다.
+예전 QUANT-REPORT.md·INVESTMENT-RISK.md는 읽기 전용 legacy 문서로 남는다.
 다른 보고서를 인용할 때 원출처·데이터 시점·코드 revision을 재확인하며 초안에 대한 동의를 승인으로 처리하지 않는다.
 
 ## 현재 세션에서 요청하기
@@ -28,30 +28,28 @@ root=/path/to/my-stock, as_of=2026-09-23.
 ```
 
 ```text
-quant 역할로 같은 root와 research/strategy-review를 검토해줘. as_of=2026-09-23.
-docs/research/strategy-review/INVESTMENT-REPORT.md와 실제 전략·백테스트 코드를 확인해줘.
-시점 누출·universe 편향·비용·체결·표본·워크포워드를 검토하고 QUANT-REPORT.md를 작성해줘.
-실제 실행이 필요한 실험은 명령·환경·기대 결과를 구분해 qa에 넘겨줘.
+investment 역할로 같은 root와 research/strategy-review의 strategy·risk 관점을 검토해줘. as_of=2026-09-23.
+실제 전략·백테스트 코드에서 시점 누출·universe 편향·비용·체결·표본·워크포워드를 검토하고,
+BuyGate·RiskCheck·예산 예약·거래 정지 관련 실제 코드와 연결해 INVESTMENT-REPORT.md 3·4절을 채워줘.
+계좌·포지션 자료가 없으면 노출 측정은 unknown으로 남기고, 실제 실행이 필요한 실험은 qa에 넘겨줘.
 ```
 
 ```text
-investment-risk 역할로 같은 root와 research/strategy-review를 검토해줘. as_of=2026-09-23.
-같은 폴더의 INVESTMENT-REPORT.md와 QUANT-REPORT.md를 입력으로 읽고,
-BuyGate·RiskCheck·예산 예약·거래 정지 관련 실제 코드와 연결해 INVESTMENT-RISK.md를 작성해줘.
-계좌·포지션 자료가 없으면 노출 측정은 unknown으로 남기고 코드에서 확인 가능한 통제를 검토해줘.
+(새 세션, 가능하면 다른 backend) investment 역할의 challenge 실행으로 같은 root의
+research/strategy-review/INVESTMENT-REPORT.md를 반대 검토해줘. 보고서와 그 인용 출처만 읽고 5절만 채워줘.
 ```
 
 ```text
 planner 역할로 root=/path/to/my-stock에
 investment-validation 기능을 계획해줘. docs/research/strategy-review/의
-INVESTMENT-REPORT.md, QUANT-REPORT.md, INVESTMENT-RISK.md를 읽어줘.
+INVESTMENT-REPORT.md(있으면 legacy QUANT-REPORT.md, INVESTMENT-RISK.md도)를 읽어줘.
 초안의 미검증 가정을 확정 사실로 취급하지 말고 인수 기준과 검증 과제로 변환해줘.
 docs/features/investment-validation/에 기존 planner 산출물을 작성하고
 기존 랭킹 변경을 보존하면서 독립 검증 가능한 작업으로 나눠줘.
 ```
 
 구현 요청은 해당 계획 검토 후 backend로 전달한다. reviewer/security는 코드·보안,
-qa는 실제 테스트를 수행한다. quant의 보고서 검토와 테스트 실행 성공을 구분한다.
+qa는 실제 테스트를 수행한다. 전략·통계 절의 보고서 검토와 테스트 실행 성공을 구분한다.
 
 ## 명시적인 CLI/MCP 위임
 
@@ -62,21 +60,22 @@ qa는 실제 테스트를 수행한다. quant의 보고서 검토와 테스트 �
 # 작업 폴더가 없을 때 한 번만 실행; 기본 PRD/TASK scaffold도 생성한다.
 uv --directory mcp-server run agent-platform-agent new-feature research/strategy-review --root /path/to/my-stock
 
-uv --directory mcp-server run agent-platform-agent run quant research/strategy-review --root /path/to/my-stock --as-of 2026-09-23 --requirements "현재 전략·백테스트 코드의 시점·비용·표본 검토" --dry-run
+uv --directory mcp-server run agent-platform-agent run investment research/strategy-review --root /path/to/my-stock --as-of 2026-09-23 --parts strategy risk --requirements "현재 전략·백테스트 코드의 시점·비용·표본과 위험 통제 검토" --dry-run
 
-uv --directory mcp-server run agent-platform-agent run investment-risk research/strategy-review --root /path/to/my-stock --as-of 2026-09-23 --requirements "현재 위험 통제 코드와 미검증 손실 시나리오 검토" --dry-run
+# 반대 검토: 새 세션에서, 가능하면 작성자와 다른 backend 로
+uv --directory mcp-server run agent-platform-agent run investment research/strategy-review --root /path/to/my-stock --as-of 2026-09-23 --parts challenge --ai claude --requirements "결론을 뒤집을 반대 근거 검토" --dry-run
 ```
 
 dry-run은 경로·프롬프트만 확인하며 보고서를 생성하지 않는다. 실제 위임 실행은 해당 요청 범위에서
-`--dry-run`을 제거한다. MCP는 `investment_run`, `quant_run`, `investment_risk_run`이며 공통 입력은
-`feature`, `requirements`, `as_of`, `root`, `dry_run`, `timeout_sec`, `cli`, `model`이다.
+`--dry-run`을 제거한다. MCP는 `investment_run`이며 입력은
+`feature`, `requirements`, `as_of`, `root`, `dry_run`, `timeout_sec`, `cli`, `model`, `parts`이다.
 기존 서버가 실행 중이면 새 도구 목록을 반영하도록 MCP 서버를 재시작/재연결한다.
 Claude adapter 역시 새 세션에서 역할 등록을 확인한다.
 
 ## 확인된 연계와 한계
 
 2026-09-23 실제 my-stock root와 기존 `refactor/investment-agent-adoption` 작업 폴더를 대상으로
-세 MCP 함수의 dry-run을 실행했다. 세 출력 경로가 my-stock 아래로 결정되는 것과
+당시의 세 MCP 함수(investment·quant·investment-risk, 2026-12-07 investment 하나로 통합)의 dry-run을 실행했다. 세 출력 경로가 my-stock 아래로 결정되는 것과
 Codex read-only sandbox, active-project 불변을 확인했다. 제품 파일이나 투자 보고서는 생성하지 않았다.
 실제 외부 AI 분석, 시장 데이터 조회, 백테스트 실행, 주문 연계는 이 연결 확인에 포함되지 않는다.
 

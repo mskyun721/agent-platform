@@ -32,7 +32,7 @@ REGISTRY = Path(".agent-projects.json")
 AGENT_CONFIG = Path(".agent-config.json")
 AGENTS_DIR = Path(".claude/agents")
 _MODEL_LINE = re.compile(r"^model:[ \t]*\S+[ \t]*$", re.M)
-ROLES = ("orchestrator", "planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment", "quant", "investment-risk")
+ROLES = ("orchestrator", "planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment")
 MARKER = "<!-- generated from standards/agents/{role}.md; edit the source, then run scripts/sync_claude_settings.py --agents-only -->"
 _FM = re.compile(r"\A---\r?\n.*?\r?\n---(?:\r?\n|$)", re.S)
 
@@ -89,6 +89,39 @@ def sync_agent_bodies(repo: Path, *, check: bool = False) -> list[str]:
         for path, rendered in pending:
             path.write_text(rendered, encoding="utf-8")
     return sorted(path.name for path, _ in pending)
+
+
+_MARKER_RE = re.compile(r"<!-- generated from standards/agents/([a-z0-9-]+)\.md; edit the source, "
+                        r"then run scripts/sync_claude_settings\.py --agents-only -->")
+
+
+def orphan_agents(repo: Path) -> list[Path]:
+    """Claude adapters whose generated marker names a role source that no longer exists.
+
+    Only a file whose line right after the front-matter is exactly the generated marker counts;
+    a hand-written file in .claude/agents/ is never selected.
+    """
+    directory = _safe_role_file(repo, AGENTS_DIR)
+    orphans = []
+    for path in sorted(directory.glob("*.md")) if directory.is_dir() else []:
+        if path.is_symlink():
+            continue
+        text = path.read_text(encoding="utf-8")
+        header = _FM.match(text)
+        first = text[header.end():].split("\n", 1)[0] if header else ""
+        marker = _MARKER_RE.fullmatch(first.rstrip("\r"))
+        if marker and marker.group(1) == path.stem and \
+                not _safe_role_file(repo, Path("standards/agents") / f"{path.stem}.md").exists():
+            orphans.append(path)
+    return orphans
+
+
+def prune_orphan_agents(repo: Path, *, check: bool = False) -> list[str]:
+    orphans = orphan_agents(repo)
+    if not check:
+        for path in orphans:
+            path.unlink()
+    return [path.name for path in orphans]
 
 
 PROJECT_SETTINGS = Path(".claude/settings.json")
@@ -462,7 +495,8 @@ def main() -> int:
     if args.check or args.agents_only:
         repo = args.repo_root.resolve()
         try:
-            changed = (sync_agent_bodies(repo, check=args.check) + sync_project_hooks(repo, check=args.check)
+            changed = (sync_agent_bodies(repo, check=args.check) + prune_orphan_agents(repo, check=args.check)
+                       + sync_project_hooks(repo, check=args.check)
                        + sync_codex_hooks(repo, check=args.check))
             # --check compares the resolved models too, so a bad tier or a stale model line is reported.
             models = claude_role_models(_read_json(repo / AGENT_CONFIG))

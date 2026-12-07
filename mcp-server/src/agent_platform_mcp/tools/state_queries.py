@@ -11,8 +11,6 @@ from pathlib import Path
 from agent_platform_mcp import events
 from agent_platform_mcp.tools import observation, pricing, projects, store
 from agent_platform_mcp.tools import recovery
-from agent_platform_mcp.tools import actions
-from agent_platform_mcp.tools import continuation
 
 
 def usage_summary(project_id: str | None = None, since: str | None = None,
@@ -86,6 +84,8 @@ def import_snapshot(data: dict) -> dict:
     if set(data) != expected:
         raise ValueError("unsupported observation export")
     imported = 0
+    # Rows of removed features (evidence, external actions, continuations) are accepted for format compatibility but not inserted.
+    skipped = {key: len(data.get(key, [])) for key in ("evidence", "actions", "continuations")}
     with store.open() as db:
         # Replays are idempotent. A stopped import can be retried with the same IDs.
         for value in data["events"]:
@@ -99,23 +99,12 @@ def import_snapshot(data: dict) -> dict:
         for value in data["usage"]:
             db.record_usage(value["run_id"], events.Usage(**value["usage"]))
         with db.connection:
-            fields = ("id", "project_id", "task_id", "workspace", "ac_id", "verify_run_id", "profile_id", "status", "code_fingerprint", "criteria_hash", "ts", "profile_hash")
-            for value in data.get("evidence", []):
-                if set(value) != set(fields) or value["status"] not in {"passed", "failed", "error", "not_run", "stale"}:
-                    raise ValueError("invalid evidence export row")
-                previous = db.connection.execute("SELECT * FROM evidence WHERE id=?", (value["id"],)).fetchone()
-                if previous:
-                    if dict(previous) != value:
-                        raise ValueError("conflicting imported evidence id")
-                else:
-                    db.connection.execute("INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", tuple(value[key] for key in fields))
             if data["schema"] >= 3:
                 recovery.import_rows(db, data["recovery"])
-            if data["schema"] >= 4:
-                actions.import_rows(db, data["actions"])
-            if data["schema"] >= 5:
-                continuation.import_rows(db, data["continuations"])
-    return {"imported_events": imported}
+    result = {"imported_events": imported}
+    if any(skipped.values()):
+        result["skipped_legacy"] = {key: count for key, count in skipped.items() if count}
+    return result
 
 
 def import_file(path: str) -> dict:
@@ -173,7 +162,7 @@ def _pinned(db) -> set:
     return pinned
 
 
-RESUMABLE = {"waiting", "failed", "interrupted"}  # continuation.claim takes these; prune keeps them too
+RESUMABLE = {"waiting", "failed", "interrupted"}  # recovery.resume reports these as resumable; prune keeps them too
 # Only this run's index entries: the run_ended rows close-stale wrote for other runs are never re-read (DBA F-13).
 NEWER = "SELECT max(ts) FROM events INDEXED BY events_run WHERE run_id=? AND rowid>?"
 # The same read without the hint, for a DB that lost the index in this session (DBA F-15, REVIEW N-19): slower, never failing.

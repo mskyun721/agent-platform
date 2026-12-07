@@ -15,7 +15,9 @@ class RecoveryTest(ObservationFixture, unittest.TestCase):
         self.assertEqual(repeated, first)
         self.assertEqual(recovery.resume(run)["verdict"], "running")
 
-    def test_cli_checkpoint_resume_and_continue_routing(self):
+    def test_cli_checkpoint_resume_routing(self):
+        import contextlib
+        import io
         from agent_platform_mcp import cli, server
         from unittest.mock import patch
         run = self.start()
@@ -23,8 +25,9 @@ class RecoveryTest(ObservationFixture, unittest.TestCase):
             self.assertEqual(cli.main(["state", "checkpoint", run, "--phase", "implementation", "--next-action", "run tests"]), 0)
             self.assertEqual(cli.main(["state", "transition", run, "interrupted"]), 0)
             self.assertEqual(cli.main(["state", "resume", run]), 0)
-            self.assertEqual(cli.main(["state", "continue", run, "--pid", str(os.getpid())]), 0)
-        self.assertEqual(server.run_resume(run)["verdict"], "running")
+        self.assertEqual(server.run_resume(run)["verdict"], "resumable")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["state", "continue", run, "--pid", str(os.getpid())])  # removed command
 
     def start(self):
         return observation.run_start("sample-task", "backend", "codex", root="test-project")["run_id"]
@@ -108,44 +111,22 @@ class RecoveryTest(ObservationFixture, unittest.TestCase):
         with self.assertRaises(ValueError):
             recovery.resume(run)
 
-    def test_new_session_claim_preserves_history_and_blocks_duplicate(self):
-        from agent_platform_mcp.tools import actions, continuation, state_queries
+    def test_legacy_continuation_row_is_still_reported_and_skipped_on_import(self):
+        # `state continue` was removed; rows written by earlier versions stay readable by resume.
         from unittest.mock import patch
-        run = self.start()
-        recovery.checkpoint(run, "implementation", "run remaining tests")
-        actions.plan(run, "pr", "pending-inherited", {"branch": "fixture"})
-        observation.run_end(run, "interrupted")
-        claimed = continuation.claim(run, os.getpid())
-        self.assertTrue(claimed["claimed"])
-        self.assertNotEqual(claimed["run_id"], run)
-        self.assertEqual(recovery.resume(run)["verdict"], "running")
-        duplicate = continuation.claim(run, os.getpid())
-        self.assertFalse(duplicate["claimed"])
-        self.assertEqual(duplicate["run_id"], claimed["run_id"])
-        self.assertEqual(recovery.resume(claimed["run_id"])["actions"][0]["idempotency_key"], "pending-inherited")
-        observation.run_end(claimed["run_id"], "completed")
-        with store.open() as db:
-            self.assertEqual(db.run(run)["outcome"], "interrupted")
-            self.assertEqual(db.run(claimed["run_id"])["outcome"], "completed")
+        from agent_platform_mcp.tools import state_queries
+        parent = self.start()
+        recovery.checkpoint(parent, "implementation", "run remaining tests")
+        observation.run_end(parent, "interrupted")
+        child = self.start()
+        recovery.heartbeat(child, os.getpid())
+        with store.open() as db, db.connection:
+            db.connection.execute("INSERT INTO continuations VALUES(?,?)", (parent, child))
+        result = recovery.resume(parent)
+        self.assertEqual((result["verdict"], result["continuation_run_id"]), ("running", child))
         snapshot = state_queries.export_snapshot()
+        self.assertEqual(snapshot["continuations"], [{"parent_run_id": parent, "child_run_id": child}])
+        self.assertEqual(state_queries.prune("2099-01-01T00:00:00Z")["removed_runs"], 0)
         with patch.dict(os.environ, {"AGENT_PLATFORM_STATE_DB": str(self.root / "lineage.db")}):
-            state_queries.import_snapshot(snapshot)
-            state_queries.import_snapshot(snapshot)
-            self.assertEqual(recovery.resume(run)["continuation_run_id"], claimed["run_id"])
-
-    def test_continuation_preserves_repeated_rejection_waiting(self):
-        from uuid import uuid4
-        from agent_platform_mcp.tools import continuation
-        run = observation.run_start("sample-task", "reviewer", "codex", root="test-project")["run_id"]
-        for _ in range(3):
-            observation.review_result_record("sample-task", "reviewer", "rejected",
-                "docs/features/sample-task/REVIEW.md", "a" * 64, "fixture-owner", str(uuid4()), "test-project", run)
-        recovery.checkpoint(run, "review", "wait for user intervention")
-        observation.run_end(run, "completed")
-        child = continuation.claim(run, os.getpid())["run_id"]
-        observation.run_end(child, "completed")
-        with store.open() as db:
-            parent_state, child_state = recovery._state(db, run), recovery._state(db, child)
-            self.assertEqual(child_state["state"], "waiting")
-            self.assertEqual(child_state["reason"], parent_state["reason"])
-            self.assertTrue(db.review_status("test-project", "sample-task")["reviewer"]["intervention_recommended"])
+            self.assertEqual(state_queries.import_snapshot(snapshot)["skipped_legacy"], {"continuations": 1})
+            self.assertNotIn("continuation_run_id", recovery.resume(parent))

@@ -128,20 +128,6 @@ class EvaluationAutomationTest(unittest.TestCase):
         self.assertFalse(failed["passed"])
         self.assertEqual(failed["evaluator_stage"], "mutation_divide_by_zero")
 
-    def test_candidate_instruction_is_injected_and_bound_to_record(self):
-        from agent_platform_mcp.tools import improvements
-        binding={'improvement_id':'test-id','improvement_hash':'c'*64,'improvement_variant':'candidate','instruction_content_hash':'d'*64}
-        def solve(argv,workspace,timeout):
-            self.assertIn('EVAL-INSTRUCTION-MARKER',argv[-1])
-            (workspace/'calc/__init__.py').write_text((run_task.FIXTURE/'calc/__init__.py').read_text())
-            return {'exit_code':0,'reason':None,'stdout':'','duration_sec':0.1}
-        with patch.object(improvements,'evaluation_input',return_value=(binding,'EVAL-INSTRUCTION-MARKER')), patch.object(auto,'execute',side_effect=solve):
-            result=auto.run('seeded-bug','codex',1,1,model='test',improvement_id='test-id',improvement_root=str(self.root))
-        record=json.loads(run_task._state_file(result['runs'][0]['run_id']).read_text())
-        self.assertEqual(record['improvement_hash'],binding['improvement_hash'])
-        self.assertEqual(record['evaluation_budget_sec'],60)
-        self.assertNotIn('EVAL-INSTRUCTION-MARKER',json.dumps(record))
-
     def test_observation_scope_judge_rejects_historical_success(self):
         workspace=self.root/'observation'
         state=run_task.setup('observation-scope',workspace)

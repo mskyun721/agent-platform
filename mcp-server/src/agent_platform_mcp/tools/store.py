@@ -50,6 +50,34 @@ CREATE INDEX IF NOT EXISTS runs_project ON runs(project_id, started_at);
 # `DROP INDEX events_run; PRAGMA user_version=7;` (ADR-015); dropping only the index on a version 8 DB is
 # repaired the next time a writer opens it (DBA F-15).
 EVENTS_INDEX = "CREATE INDEX IF NOT EXISTS events_run ON events(run_id, ts);"
+# Frozen DDL of removed features (refactor/remove-unused-features). The migrations below still create these
+# tables so a fresh DB matches an existing one and user_version stays 8; nothing writes to them any more.
+# Never edit the text: it must stay byte-identical to what earlier versions executed.
+LEGACY_EVIDENCE_SCHEMA = """
+CREATE TABLE evidence (
+ id TEXT PRIMARY KEY, project_id TEXT, task_id TEXT NOT NULL, workspace TEXT NOT NULL,
+ ac_id TEXT NOT NULL, verify_run_id TEXT REFERENCES runs(run_id), profile_id TEXT,
+ status TEXT NOT NULL, code_fingerprint TEXT NOT NULL, criteria_hash TEXT NOT NULL, ts TEXT NOT NULL,
+ profile_hash TEXT);
+CREATE INDEX evidence_task ON evidence(workspace, task_id, ac_id);
+"""
+LEGACY_ACTIONS_SCHEMA = """
+CREATE TABLE actions (
+ action_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(run_id),
+ kind TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE, status TEXT NOT NULL,
+ ts TEXT NOT NULL, target_json TEXT NOT NULL, confirmed_by TEXT, ref TEXT);
+"""
+LEGACY_CONTINUATIONS_SCHEMA = """
+CREATE TABLE continuations (
+ parent_run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
+ child_run_id TEXT NOT NULL UNIQUE REFERENCES runs(run_id));
+"""
+LEGACY_FEEDBACK_SCHEMA = '''CREATE TABLE feedback (
+ id TEXT PRIMARY KEY, workspace TEXT NOT NULL, project_id TEXT,
+ source_kind TEXT NOT NULL, source_id TEXT, backend TEXT, kind TEXT NOT NULL,
+ summary_hash TEXT NOT NULL, created_at REAL NOT NULL);
+ CREATE INDEX feedback_workspace ON feedback(workspace,created_at);'''
+LEGACY_IMPROVEMENTS_SCHEMA = 'CREATE TABLE improvements (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, payload_json TEXT NOT NULL);'
 
 
 def terminal_state(outcome: str | None) -> str:
@@ -90,23 +118,18 @@ class Store:
             if version == 0:
                 self.connection.executescript("BEGIN IMMEDIATE;" + SCHEMA + "PRAGMA user_version=1;COMMIT;")
             if version in (0, 1):
-                from agent_platform_mcp.tools.evidence import SCHEMA as EVIDENCE_SCHEMA
-                self.connection.executescript("BEGIN IMMEDIATE;" + EVIDENCE_SCHEMA + "PRAGMA user_version=2;COMMIT;")
+                self.connection.executescript("BEGIN IMMEDIATE;" + LEGACY_EVIDENCE_SCHEMA + "PRAGMA user_version=2;COMMIT;")
             if version in (0, 1, 2):
                 from agent_platform_mcp.tools.recovery import SCHEMA as RECOVERY_SCHEMA
                 self.connection.executescript("BEGIN IMMEDIATE;" + RECOVERY_SCHEMA + "PRAGMA user_version=3;COMMIT;")
             if version in (0, 1, 2, 3):
-                from agent_platform_mcp.tools.actions import SCHEMA as ACTION_SCHEMA
-                self.connection.executescript("BEGIN IMMEDIATE;" + ACTION_SCHEMA + "PRAGMA user_version=4;COMMIT;")
+                self.connection.executescript("BEGIN IMMEDIATE;" + LEGACY_ACTIONS_SCHEMA + "PRAGMA user_version=4;COMMIT;")
             if version in (0, 1, 2, 3, 4):
-                from agent_platform_mcp.tools.continuation import SCHEMA as CONTINUATION_SCHEMA
-                self.connection.executescript("BEGIN IMMEDIATE;" + CONTINUATION_SCHEMA + "PRAGMA user_version=5;COMMIT;")
+                self.connection.executescript("BEGIN IMMEDIATE;" + LEGACY_CONTINUATIONS_SCHEMA + "PRAGMA user_version=5;COMMIT;")
             if version in (0, 1, 2, 3, 4, 5):
-                from agent_platform_mcp.tools.learning import SCHEMA as LEARNING_SCHEMA
-                self.connection.executescript("BEGIN IMMEDIATE;" + LEARNING_SCHEMA + "PRAGMA user_version=6;COMMIT;")
+                self.connection.executescript("BEGIN IMMEDIATE;" + LEGACY_FEEDBACK_SCHEMA + "PRAGMA user_version=6;COMMIT;")
             if version in (0, 1, 2, 3, 4, 5, 6):
-                from agent_platform_mcp.tools.improvements import SCHEMA as IMPROVEMENTS_SCHEMA
-                self.connection.executescript("BEGIN IMMEDIATE;" + IMPROVEMENTS_SCHEMA + "PRAGMA user_version=7;COMMIT;")
+                self.connection.executescript("BEGIN IMMEDIATE;" + LEGACY_IMPROVEMENTS_SCHEMA + "PRAGMA user_version=7;COMMIT;")
             if version in (0, 1, 2, 3, 4, 5, 6, 7):
                 self.connection.executescript("BEGIN IMMEDIATE;" + EVENTS_INDEX + "PRAGMA user_version=8;COMMIT;")
             elif not self.connection.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='events_run'").fetchone():
@@ -310,20 +333,6 @@ class Store:
         rows = self.connection.execute("SELECT run_id FROM runs WHERE (? IS NULL OR project_id=?) AND (? IS NULL OR started_at>=?) ORDER BY started_at,run_id",
                                        (project_id, project_id, since, since))
         return [self.run(row[0]) for row in rows.fetchall()]
-
-    def review_status(self, project_id: str | None, task_id: str, threshold: int = 3) -> dict:
-        if type(threshold) is not int or threshold < 1:
-            raise ValueError("review threshold must be positive integer")
-        results = {}
-        rows = self.connection.execute("SELECT role,payload_json FROM review_results WHERE project_id IS ? AND task_id=? ORDER BY rowid",
-                                       (project_id, task_id))
-        for row in rows:
-            decision = json.loads(row["payload_json"])["decision"]
-            count = results.get(row["role"], {}).get("consecutive_rejections", 0)
-            count = count + 1 if decision == "rejected" else 0
-            results[row["role"]] = {"last_decision": decision, "consecutive_rejections": count,
-                                    "intervention_recommended": count >= threshold}
-        return results
 
 
 def default_path() -> Path:

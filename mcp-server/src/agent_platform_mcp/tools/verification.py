@@ -21,7 +21,6 @@ VERIFIER_FILES = (
     "mcp-server/src/agent_platform_mcp/tools/handoff.py",
     "mcp-server/src/agent_platform_mcp/tools/verification.py",
     "mcp-server/src/agent_platform_mcp/tools/fingerprint.py",
-    "mcp-server/src/agent_platform_mcp/tools/evidence.py",
     "mcp-server/src/agent_platform_mcp/tools/store.py",
     "mcp-server/src/agent_platform_mcp/tools/projects.py",
     "mcp-server/src/agent_platform_mcp/tools/observation.py",
@@ -167,19 +166,9 @@ def _run(
 
 
 def _attempt(result: dict[str, Any], project: Path, profile_id: str | None,
-        config: dict[str, Any], legacy: str | None, *, collect_evidence: bool = False,
-        ac_ids: list[str] | None = None, timeout_budget: float | None = None) -> None:
-    from agent_platform_mcp.tools import observation, projects, evidence, fingerprint
-    from agent_platform_mcp.config import docs_dir
+        config: dict[str, Any], legacy: str | None, *, timeout_budget: float | None = None) -> None:
+    from agent_platform_mcp.tools import observation, projects
 
-    before = None
-    criteria = []
-    if collect_evidence:
-        try:
-            before = fingerprint.code_fingerprint(project)
-            criteria = evidence.acceptance_criteria(docs_dir(result["feature"], project_dir=project))
-        except Exception as exc:
-            result["evidence_error"] = type(exc).__name__
     context = projects.ProjectContext(result.get("project_id"), project)
     started = observation.start_context(result.get("feature", "verification"), "qa", None, context, point="verification")
     token = observation._current.set(started)
@@ -197,23 +186,10 @@ def _attempt(result: dict[str, Any], project: Path, profile_id: str | None,
          "exit_code": details.get("exit_code"), "duration_sec": details.get("duration_sec")}, started=started)
     result["verification_run_id"] = recorded["run_id"]
     result["observability"] = recorded["observability"]
-    if collect_evidence:
-        try:
-            if before is None or not recorded["observability"]["stored"]:
-                raise RuntimeError("verification evidence unavailable")
-            profile = config.get("verify_profiles", {}).get(profile_id, {})
-            scope = profile.get("scope", {})
-            selected = ac_ids if ac_ids is not None else scope.get("acs", []) if isinstance(scope, dict) else []
-            after = fingerprint.code_fingerprint(project)
-            evidence.record(result, project, before, after, criteria, selected)
-        except Exception as exc:
-            result["evidence_error"] = type(exc).__name__
-            result["evidence_status"] = "evidence_unavailable"
 
 
 def run(result: dict[str, Any], project: Path, profile_id: str | None,
-        config: dict[str, Any], legacy: str | None, *, collect_evidence: bool = False,
-        ac_ids: list[str] | None = None, retry: dict | None = None) -> None:
+        config: dict[str, Any], legacy: str | None, *, retry: dict | None = None) -> None:
     from agent_platform_mcp.tools import recovery
     budget = retry if retry is not None else config.get("retry", {}).get("verification", {})
     if not isinstance(budget, dict) or set(budget) - {"max_attempts", "max_minutes"}:
@@ -230,10 +206,7 @@ def run(result: dict[str, Any], project: Path, profile_id: str | None,
         if remaining <= 0:
             break
         result["passed"] = original_passed
-        for field in ("evidence_error", "evidence_status"):
-            result.pop(field, None)
-        _attempt(result, project, profile_id, config, legacy, collect_evidence=collect_evidence,
-                 ac_ids=ac_ids, timeout_budget=remaining)
+        _attempt(result, project, profile_id, config, legacy, timeout_budget=remaining)
         history.append({"attempt": attempt, "run_id": result.get("verification_run_id"),
                         "status": result.get("verification_status")})
         if result.get("verification_status") in {"passed", "not_run"} or result.get("verification", {}).get("interrupted"):

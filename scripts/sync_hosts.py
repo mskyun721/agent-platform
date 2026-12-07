@@ -91,18 +91,50 @@ def render(repo: Path) -> dict[Path, str]:
     return files
 
 
+# Directories this script owns, with the glob of files it generates there.
+GENERATED_DIRS = ((Path(".gemini/commands"), "*.toml"), (Path(".github/agents"), "*.agent.md"))
+_MARK_RE = re.compile(re.escape(MARK).replace(re.escape("{src}"), r"(?P<src>[A-Za-z0-9_./-]+)"))
+
+
+def orphans(repo: Path, rendered: dict[Path, str]) -> list[Path]:
+    """Generated host files whose source no longer exists.
+
+    A file counts only when its generated header line (`# ...` for TOML, `<!-- ... -->` after the
+    front-matter for agents) carries MARK; hand-written files in the same directories are never selected.
+    """
+    found = []
+    for directory, pattern in GENERATED_DIRS:
+        base = _safe_role_file(repo, directory)
+        for path in sorted(base.glob(pattern)) if base.is_dir() else []:
+            rel = path.relative_to(repo)
+            if rel in rendered or path.is_symlink():
+                continue
+            text = path.read_text(encoding="utf-8")
+            header = _FM.match(text)
+            line = (text[header.end():] if header else text).split("\n", 1)[0].rstrip("\r")
+            body = line[2:] if line.startswith("# ") else line[5:-4] if line.startswith("<!-- ") and line.endswith(" -->") else ""
+            match = _MARK_RE.fullmatch(body)
+            if match and not _safe_role_file(repo, Path(match.group("src"))).exists():
+                found.append(rel)
+    return found
+
+
 def sync_all(repo: Path, *, check: bool) -> list[str]:
     repo = repo.resolve()
     pending = []
-    for rel, content in render(repo).items():
+    rendered = render(repo)
+    for rel, content in rendered.items():
         path = _safe_role_file(repo, rel)
         if not path.exists() or path.read_text(encoding="utf-8") != content:
             pending.append((rel, path, content))
+    stale = orphans(repo, rendered)
     if not check:
         for _, path, content in pending:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-    return sorted(str(rel) for rel, _, _ in pending)
+        for rel in stale:
+            (repo / rel).unlink()
+    return sorted([str(rel) for rel, _, _ in pending] + [str(rel) for rel in stale])
 
 
 def main() -> int:

@@ -24,9 +24,11 @@ Example: `errors = validate(event)`. An empty error list means structurally vali
 ## SQLite Storage
 
 `tools.store.open()` opens `.local/state.db` (or `AGENT_PLATFORM_STATE_DB`) with
-schema version 7, foreign keys, five-second lock timeout and transactional writes.
-Versions 1-6 migrate incrementally: evidence, checkpoint/control, external actions,
-continuation links, learning/feedback, then improvements. The separate RunEvent wire contract remains version 1.
+schema version 8, foreign keys, five-second lock timeout and transactional writes.
+Versions 1-7 migrate incrementally: evidence, checkpoint/control, external actions,
+continuation links, learning/feedback, improvements, then the `events_run` index (8). The evidence, external actions,
+continuation, feedback and improvements features were removed;
+their tables are still created from frozen DDL in `store.py` (no DROP) and nothing writes to them. The separate RunEvent wire contract remains version 1.
 Store objects are context managers. New files use mode 0600. Symlink paths and
 unknown future schemas fail closed. Store initialization/I/O errors are reported
 as StoreError without raw SQLite diagnostics.

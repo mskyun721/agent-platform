@@ -7,15 +7,16 @@ BANNER_PATTERNS = (
     re.compile(r"^\s*(?:OpenAI Codex|Claude Code|codex-cli) v?\d[^\n]*$", re.I),
 )
 SECTIONS = {
-    'investment-risk': ('## 1. Summary', '## 2. Exposure and Limits', '## 3. Scenarios and Counterevidence', '## 4. Controls and Gaps', '## 5. Development Handoff', '## 6. Skill Usage'),
-    'quant': ('## 1. Summary', '## 2. Strategy Specification', '## 3. Data and Methodology', '## 4. Results and Robustness', '## 5. Development Handoff', '## 6. Skill Usage'),
-    "investment": ("## 1. Summary", "## 2. Evidence", "## 3. Thesis and Counterevidence",
-                   "## 4. Risks and Validation", "## 5. Development Handoff", "## 6. Skill Usage"),
+    "investment": ("## 1. Summary", "## 2. Evidence, Thesis and Counterevidence", "## 3. Strategy and Statistics",
+                   "## 4. Risk: Exposure, Scenarios, Controls", "## 5. Counter-review", "## 6. Development Handoff",
+                   "## 7. Skill Usage"),
+    # A counter-review run returns only this section; tools.investment splices it into the existing report.
+    "investment-challenge": ("## 5. Counter-review",),
     "reviewer": ("## 1. Summary", "## 2. Findings", "## 3. Positive", "## 4. Action Items"),
     "security": ("## 1. Risk Level", "## 2. Findings", "## 3. Checklist", "## 4. Recommendations"),
     "dba": ("## 1. Summary", "## 2. Query Complexity", "## 3. Schema and Indexes", "## 4. Findings", "## 5. Action Items"),
 }
-TITLES = {'investment-risk': 'INVESTMENT RISK', 'quant': 'QUANT REPORT', "investment": "INVESTMENT REPORT", "reviewer": "REVIEW", "security": "SECURITY AUDIT", "dba": "DB REVIEW"}
+TITLES = {"investment": "INVESTMENT REPORT", "investment-challenge": "INVESTMENT COUNTER-REVIEW", "reviewer": "REVIEW", "security": "SECURITY AUDIT", "dba": "DB REVIEW"}
 
 
 def _mask(text: str) -> str:

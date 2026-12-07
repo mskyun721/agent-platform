@@ -29,6 +29,8 @@ agent-platform은 Claude Code·Codex·Gemini CLI·Copilot CLI 실행 backend와 
   worktree는 요청한 실제 경로를 유지한다. 재연결·해제는 명시적인 project 명령으로 수행한다.
 - 플랫폼 repo 루트의 `PROMPT/`, `docs/**` 는 Agent 산출물/로컬 작업 영역이다. 사용자가 명시한 경우만 읽고, 공통 reference는 `standards/reference/**`에 둔다.
 - 산출물은 `templates/` front-matter를 따른다.
+- 문서 산출물(md·Confluence·Notion 게시 포함)은 문어체 서술문이 아니라 개조식 보고서 형식으로 쓴다.
+  항목은 명사형으로 끝낸다(예: "~함", "~필요", "~완료", "~예정"). 코드·명령·인용문·front-matter 는 예외다.
 - 외부 CLI 원본 산출물은 `status: draft`; 담당 Subagent가 검수 후 `approved` 또는 `rejected` 로 승격한다.
 - PR 생성, push, 배포 등 외부 변경 액션은 사용자 확인 후에만 수행한다.
 
@@ -65,9 +67,7 @@ agent-platform은 Claude Code·Codex·Gemini CLI·Copilot CLI 실행 backend와 
 | Agent | 역할 | 산출물 |
 |---|---|---|
 | `orchestrator` | 라우팅·handoff·질문 — 대화 세션이 직접 수행. subagent 는 무인 전체 흐름 요청에만 | - |
-| `investment` | 투자 근거·반대 근거·전략/백테스트 검토 | `INVESTMENT-REPORT.md` |
-| `quant` | 전략 명세·통계·백테스트 검토 | `QUANT-REPORT.md` |
-| `investment-risk` | 투자 노출·손실 시나리오·통제 검토 | `INVESTMENT-RISK.md` |
+| `investment` | 투자 근거·반대 근거, 전략·통계·백테스트, 노출·손실 시나리오·통제 검토와 별도 실행의 반대 검토 | `INVESTMENT-REPORT.md` |
 | `planner` | 요구사항/작업계획·API | `PRD.md`, `TASK.md`, `API-SPEC.md`, API 변경 시 `openapi.yaml` |
 | `backend` | 구현·테스트·문서화 | `API-SPEC.md`, `DECISIONS.md`, 코드 |
 | `reviewer` | 구현 코드 리뷰 | `REVIEW.md` |
@@ -93,7 +93,7 @@ agent-platform은 Claude Code·Codex·Gemini CLI·Copilot CLI 실행 backend와 
 - MCP tools: `standards/reference/mcp-tools.md`
 - Getting started (new users): `standards/reference/getting-started.md`
 - Setup: `standards/reference/setup.md`
-- Hosts·experience·PPC usage: `standards/reference/harness2-usage.md`
+- Hosts·experience usage: `standards/reference/harness2-usage.md`
 - Standards: `standards/*.md`
 
 ## Experience Library
@@ -106,8 +106,7 @@ harness2의 경험 라이브러리를 따른다. 형식은 `templates/EXPERIENCE
   `agent-platform-agent experience add --root R --role ROLE --feature F`(stdin JSON)로 draft 기록한다.
   근거가 없으면 기록하지 않는 것이 정답이다. 추측·일반론·비밀값 금지.
 - `experience approve|reject`는 사용자 또는 담당 역할의 명시적 결정으로만 수행한다. 자동 승인 없음.
-- 여러 프로젝트에서 반복된 교훈은 `experience promote`로 feedback을 만든 뒤 기존 improvement 절차로
-  `standards/agents/<role>.md`에 반영한다.
+- 여러 프로젝트에서 반복된 교훈은 사람이 검토해 `standards/agents/<role>.md`에 직접 반영한다(자동 승격 도구 없음).
 
 ## Artifact Promotion
 
@@ -149,8 +148,6 @@ Role output contract:
 | User intent | Required output |
 |---|---|
 | investment | `{TARGET_PROJECT}/docs/<type>/<name>/INVESTMENT-REPORT.md` |
-| quant | `{TARGET_PROJECT}/docs/<type>/<name>/QUANT-REPORT.md` |
-| investment-risk | `{TARGET_PROJECT}/docs/<type>/<name>/INVESTMENT-RISK.md` |
 | planner | `{TARGET_PROJECT}/docs/<type>/<name>/PRD.md`, `TASK.md`, `API-SPEC.md`, API 변경 시 `openapi.yaml` |
 | backend | target project code, `API-SPEC.md`, `DECISIONS.md` |
 | reviewer | `REVIEW.md` |
@@ -165,9 +162,8 @@ Optional MCP delegation mapping:
 |---|---|
 | create/scaffold a feature | `feature_scaffold` |
 | list/check feature artifacts | `feature_list_artifacts`, `feature_gate_check` |
-| investment via CLI wrapper | `investment_run` with `cli="codex"`, `requirements`, `as_of` |
-| quant via CLI wrapper | `quant_run` with `requirements`, `as_of` |
-| investment-risk via CLI wrapper | `investment_risk_run` with `requirements`, `as_of` |
+| investment via CLI wrapper | `investment_run` with `cli="codex"`, `requirements`, `as_of`, optional `parts` |
+| investment counter-review | `investment_run` with `parts=["challenge"]` in a fresh session, preferably another `cli` |
 | planner via CLI wrapper | `plan_run` with `cli="codex"` |
 | backend via CLI wrapper | `backend_run` with `cli="codex"` |
 | reviewer via another backend | `review_run` with `cli="codex"` |
@@ -215,7 +211,8 @@ Examples that should trigger MCP delegation:
 ## Maintenance
 
 - 사용법·설정·사용자에게 보이는 동작이 바뀌면 `README.md`를 갱신한다. 내부 리팩토링·테스트만의
-  변경은 제외.
+  변경은 제외. README 와 지침·표준 문서에는 현재의 사용법만 적고, 언제 무엇을 했는지(작업 기록)는 적지 않는다.
+- 추적되는 파일(문서·예시·주석·테스트)에 실제 회사·프로젝트 이름, 사내 주소, 회사 메일을 쓰지 않는다. 예시는 `service-a` 같은 일반 이름을 쓴다.
 - 역할 모델은 `.agent-config.json`의 `role_tiers`(역할→tier)와 `model_tiers`(tier→backend 모델)에서만 바꾼다.
   `scripts/sync_claude_settings.py`(SessionStart hook)가 `.claude/agents/*.md`, `scripts/sync_hosts.py`가
   `.github/agents/*.agent.md`의 `model:`에 주입한다. Copilot·Codex ID 최신 여부는 `python3 scripts/models_refresh.py`로 확인한다.

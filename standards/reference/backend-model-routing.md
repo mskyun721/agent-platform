@@ -72,9 +72,7 @@ retry, failover or cost-budget enforcement is included in this version.
 | reviewer | reviewer.md 직접 리뷰 절차 | graphify, verification-before-completion, receiving-code-review | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | security | security.md 감사 절차 | security-scan, ai-red-team, app-pentest, graphify, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | dba | dba.md 스키마·쿼리 검토 | whodb-dba, graphify, verification-before-completion, systematic-debugging | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| investment | investment.md 근거·반대 근거 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| quant | quant.md 전문 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| investment-risk | investment-risk.md 전문 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
+| investment | investment.md 근거·전략·위험 검토, 반대 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | qa | verification-before-completion | systematic-debugging, graphify | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
 | cicd | verification-before-completion | finishing-a-development-branch(점검 절차만) | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
 | orchestrator | 공통 역할 라우팅(내장) | verification-before-completion | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |

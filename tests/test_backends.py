@@ -90,11 +90,7 @@ class VersionTest(unittest.TestCase):
             self.assertEqual(backends.version("copilot"), "GitHub Copilot CLI 1.0.95.")
 
 
-class LearningPackageTest(unittest.TestCase):
-    def test_shims_point_to_same_objects(self):
-        from agent_platform_mcp.learning import feedback, improvements, evals
-        from agent_platform_mcp.tools import learning, improvements as legacy_improvements, improvement_evals, projects
-        self.assertIs(learning.add, feedback.add)
-        self.assertIs(legacy_improvements.propose, improvements.propose)
-        self.assertIs(improvement_evals.compare, evals.compare)
+class SafeStorageAliasTest(unittest.TestCase):
+    def test_public_alias_points_to_same_object(self):
+        from agent_platform_mcp.tools import projects
         self.assertIs(projects.safe_storage, projects._safe_storage)

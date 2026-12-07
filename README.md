@@ -12,7 +12,7 @@ Claude Code / Codex / Gemini CLI / Copilot CLI 로 대상 백엔드 프로젝트
 | 테스트 | `uv --directory ./mcp-server run --locked --dev python -m pytest -q ../tests` → 1178 passed, 550 subtests passed (2026-11-23) |
 | CI | GitHub Actions `Platform Tests` — `main` push·PR 에서 잠금 의존성으로 전체 테스트, 생성 파일 drift 검사, 빈 checkout 에서 `setup.sh` 실행 |
 | 외부 CLI | Claude Code / Codex (공통 CLI·관측·평가), Gemini CLI / Copilot CLI (호스트·wrapper, 세션 관측 미지원) |
-| MCP 툴 | 67개 (`standards/reference/mcp-tools.md`) |
+| MCP 툴 | 63개 (`standards/reference/mcp-tools.md`) |
 | 상태 문서 | `docs/refactor/agent-platform-evolution/STATUS.md` (로컬, gitignore) |
 
 ## 빠른 가이드
@@ -141,14 +141,14 @@ agent-platform/
 ├── .agent-config.json         # 팀 공통: CLI·모델·검증 프로필·위험 규칙·관측 설정 (§13)
 ├── .mcp.json                  # MCP 등록 원본 (agent-platform, whodb read-only — dba 실측용). Claude·Copilot 이 직접 읽는다
 ├── .claude/agents/            # Claude subagent adapter (본문은 standards/agents/ 에서 생성)
-├── .claude/commands/          # /init-project /new-feature /gate-check /handoff /retrospective /doctor /efficiency /feedback /improve
+├── .claude/commands/          # /init-project /new-feature /gate-check /handoff /retrospective /doctor /efficiency
 ├── .claude/settings.json      # hook (§12)
 ├── .gemini/ .github/agents/   # Gemini·Copilot adapter (scripts/sync_hosts.py 가 생성)
 ├── .codex/hooks.json          # Codex graphify·Stop hook (로컬 생성물, gitignore. sync 가 없으면 만든다)
 ├── .claude/skills/ .agents/skills/   # 설치된 스킬 (생성물, gitignore. graphify 만 추적)
-├── standards/agents/          # 역할 지침 원본 8개 (orchestrator planner backend reviewer security dba qa cicd) + 투자 3개
+├── standards/agents/          # 역할 지침 원본 8개 (orchestrator planner backend reviewer security dba qa cicd) + investment
 ├── standards/*.md             # 대상 프로젝트 코딩·API·테스트·보안·커밋 표준
-├── standards/reference/       # 운영 레퍼런스 (mcp-tools, evidence-gates, run-recovery, skill-management …)
+├── standards/reference/       # 운영 레퍼런스 (mcp-tools, run-recovery, skill-management …)
 ├── templates/                 # 산출물 템플릿 (PRD TASK WORK API-SPEC FLOW DECISIONS REVIEW …)
 ├── workflows/                 # feature-flow, hotfix-flow
 ├── mcp-server/                # FastMCP 서버 + CLI (uv, uv.lock 추적)
@@ -257,7 +257,7 @@ apa project-workspace remove ~/Old   # 마지막 하나를 지울 때는 --allow
 |---|---|
 | 생략 | 기본 타겟(`default`). `project-use`·`project-add --default`·`project_init` 이 바꾼다 |
 | `--root <project_id>` | 등록한 ID. worktree 는 같은 ID 를 공유하고 요청한 경로에서 실행된다 |
-| `--root <폴더명>` | 등록 경로의 폴더 이름. 예: `--root service-backup`. 같은 이름이 둘이면 ID 나 경로를 쓴다 |
+| `--root <폴더명>` | 등록 경로의 폴더 이름. 예: `--root service-b`. 같은 이름이 둘이면 ID 나 경로를 쓴다 |
 | `--root /abs/path` 또는 MCP `root="/abs/path"` | 요청마다 명시. 기본 타겟은 바뀌지 않는다 |
 | `--root "$PWD"` (플랫폼 루트) | 플랫폼 자체를 개선할 때 |
 
@@ -310,7 +310,6 @@ apa project-migrate             # setup.sh 도 마지막에 실행한다. 다시
 | `policy_status` | 검증 정의(프로필+검증기 코드)가 검토된 것과 같은지 `unchanged / changed / unreviewed`. 보고용, `gate.policy_enforced` 로 강제 |
 | `risk` | 선언 `risk` 와 실제 변경 경로 대조 `ok / conflict / undeclared / unverified / invalid` (§8) |
 | `structure` | target 루트 `ARCHITECTURE.md` 존재 `present / missing`. backend·reviewer·security·dba·qa 인계 선행조건 (§10c) |
-| `evidence` (`--evidence`) | AC 별 검증 증거가 현재 코드와 연결돼 있는지 `complete / stale / incomplete` (§8) |
 | `files[].kind` | `markdown`(front-matter 검사) / `drawio`(구조 검사, 승인 상태 없음) |
 
 **인계 목적(purpose)** — `handoff` / `handoff_validate`.
@@ -392,7 +391,7 @@ qa → TEST-PLAN (+ 테스트 코드, BUG-*)
 cicd → PR-BODY, RELEASE-NOTE, DEPLOY-CHECKLIST, draft PR
 ```
 
-각 인계는 `apa handoff <from> <to> <feature> --root service-a [--verify-profile gradle] [--evidence]`. Claude Code 에서는 `/handoff <to> <feature>` 가 같은 MCP 툴을 호출한다.
+각 인계는 `apa handoff <from> <to> <feature> --root service-a [--verify-profile gradle]`. Claude Code 에서는 `/handoff <to> <feature>` 가 같은 MCP 툴을 호출한다.
 
 ## 5a. 기능 SPEC (현재 상태 문서)
 
@@ -443,7 +442,7 @@ apa handoff backend reviewer refactor/my-change --root "$PWD" --verify-profile p
 > /handoff qa payment-cancel
 ```
 
-라우팅·phase 분할·인계 게이트는 대화 세션이 직접 수행한다. `orchestrator` subagent 는 "처음부터 끝까지 자동으로" 같은 무인 전체 흐름 요청에만 뜬다. subagent 모델은 `.agent-config.json` `role_tiers` × `model_tiers` 에서 정해진다(planner/backend/reviewer/security/dba/investment/quant/investment-risk = high = opus, qa·cicd·orchestrator = mid = sonnet). 역할별 표는 §13 아래 "역할별 스킬·모델" 을 본다.
+라우팅·phase 분할·인계 게이트는 대화 세션이 직접 수행한다. `orchestrator` subagent 는 "처음부터 끝까지 자동으로" 같은 무인 전체 흐름 요청에만 뜬다. subagent 모델은 `.agent-config.json` `role_tiers` × `model_tiers` 에서 정해진다(planner/backend/reviewer/security/dba/investment = high = opus, qa·cicd·orchestrator = mid = sonnet). 역할별 표는 §13 아래 "역할별 스킬·모델" 을 본다.
 
 ### Gemini CLI · Copilot CLI 에서
 
@@ -454,7 +453,7 @@ apa handoff backend reviewer refactor/my-change --root "$PWD" --verify-profile p
 | Gemini | `GEMINI.md` → `@AGENTS.md` | `.gemini/settings.json` | `.gemini/commands/*.toml` (`/handoff`, `/gate-check` …) |
 | Copilot | `AGENTS.md` (직접 로드) | `.mcp.json` (직접 로드) | `.github/agents/<role>.agent.md` |
 
-이 파일들은 `python3 scripts/sync_hosts.py` 가 원본(`standards/agents/*.md`, `.claude/commands/*.md`, `.mcp.json`)에서 생성한다. `--check` 는 drift 시 1로 종료한다. 호스트별 설치·파일·관측 지원 여부는 `agent-platform-agent doctor --root .` 의 `hosts` 에서 확인한다(파일 존재만 확인하며 런타임 로드는 검증하지 않는다). Gemini/Copilot 은 직접 세션 관측(transcript 수집)을 지원하지 않는다.
+이 파일들은 `python3 scripts/sync_hosts.py` 가 원본(`standards/agents/*.md`, `.claude/commands/*.md`, `.mcp.json`)에서 생성한다. 원본이 사라진 생성물(생성 헤더가 있는 파일만, `.claude/agents` 는 `sync_claude_settings.py --agents-only`)은 지우고, `--check` 는 그런 고아 파일과 drift 가 있으면 1로 종료한다. 손으로 만든 파일은 건드리지 않는다. 호스트별 설치·파일·관측 지원 여부는 `agent-platform-agent doctor --root .` 의 `hosts` 에서 확인한다(파일 존재만 확인하며 런타임 로드는 검증하지 않는다). Gemini/Copilot 은 직접 세션 관측(transcript 수집)을 지원하지 않는다.
 
 ## 8. 검증 상세
 
@@ -477,10 +476,6 @@ apa handoff backend reviewer refactor/my-change --root "$PWD" --verify-profile p
 | `invalid` | `low/high` 외 값, high 인데 사유 없음 | **실패** |
 
 기본 범위는 미커밋(staged+unstaged+untracked). PR 검토에서는 `--risk-base origin/main` 으로 merge-base 이후 커밋까지 포함한다(자동 fetch 없음). 경로 패턴은 보조 증거다 — 인증·권한·데이터·공개 계약·파괴적 변경은 경로가 안 걸려도 `high` 로 선언한다.
-
-### 증거 게이트 (`--evidence`)
-
-프로필 `scope.acs` 에 AC ID 를 매핑하면 실행 결과가 AC 별 증거로 기록되고, 현재 코드 fingerprint 와 대조해 `complete / stale / incomplete / evidence_unavailable` 을 보고한다. 미해결 `### [HIGH]`(REVIEW) / `Critical|High`(SECURITY-AUDIT) 와 `approved_fingerprint` 가 낡은 승인도 잡는다. 기본은 보고 모드, `gate.evidence_enforced: true` 로 차단. 상세: `standards/reference/evidence-gates.md`.
 
 ### 검증 정의 검토
 
@@ -550,10 +545,8 @@ uv --directory mcp-server run agent-platform-agent observe purge-content
 apa state start fix/token-expiry --role backend --backend claude --root service-a   # → run_id
 apa state heartbeat <run_id> --pid <세션의 실제 PID>
 apa state checkpoint <run_id> --phase implementation --next-action "남은 테스트 실행"
-apa state review-record fix/token-expiry --role reviewer --decision rejected --artifact docs/fix/token-expiry/REVIEW.md \
-    --code-fingerprint <fp> --reviewer-id <이름> --decision-id <uuid4> --root service-a
 apa state end <run_id> completed
-apa state runs / review-status fix/token-expiry --project-id service-a / usage [--since …]
+apa state runs / usage [--since …]
 apa state export --out backup.json / import backup.json / prune --retention-days 180
 apa state close-stale [--older-than 7d] [--dry-run]   # state end 가 빠진 오래된 LLM run 을 닫는다(completed 또는 abandoned, 1d 이상)
 ```
@@ -564,23 +557,9 @@ apa state close-stale [--older-than 7d] [--dry-run]   # state end 가 빠진 오
 
 **업그레이드·되돌리기 (state.db v8)** — 이 버전부터 `.local/state.db` 는 `user_version` 8 이다. 인덱스 `events_run ON events(run_id, ts)` 가 추가된다. pull 한 뒤 MCP 서버와 `observe serve` 를 다시 시작한다. 예전 코드로 돌고 있는 프로세스는 v8 DB 를 읽지도 쓰지도 못하고, 기록이 조용히 실패한다(`stored: false`). 예전 버전으로 돌아가려면 agent-platform 프로세스를 모두 멈추고 두 문장을 함께 실행한다: `sqlite3 .local/state.db "DROP INDEX events_run; PRAGMA user_version=7;"`. 인덱스만 지우는 것은 되돌리기가 아니다. 새 코드가 다음에 DB 를 열 때 다시 만든다.
 
-반려 카운터는 역할별 연속 `rejected` 수이며 그 역할의 `approved` 만 초기화한다. `state review-status <task> --project-id <id> [--threshold 3]` 가 임계(기본 3회) 도달 시 `intervention_recommended` 로 사용자 개입을 권고한다.
-
 **외부 관측(OpenTelemetry)** — CLI 세션 단위(프롬프트·API 요청·툴 호출·토큰·비용)는 플랫폼 DB 가 아니라 CLI 가 내보내는 OTel 로 본다. `scripts/otel/` 에 로컬 collector(`docker compose up -d`), Claude 용 `claude.env`, Codex 용 `codex-otel.toml` 이 있다. Claude 트레이싱을 켜면 Bash 자식 프로세스에 `TRACEPARENT` 가 전파되어 플랫폼 run 의 `run_started` payload 에 `trace_id`/`span_id` 가 기록된다(`state runs` 로 확인) → collector 에서 그 trace 를 열면 run 을 둘러싼 프롬프트·툴·비용이 보인다. 상세·한계: `standards/reference/observability-otel.md`.
 
-**중단 복구** — `apa state resume <run_id>` 는 조회만 한다: `running`(살아 있는 PID 있음) / `done` / `no_checkpoint` / `resumable` / `diverged`(바뀐 경로 목록). `resumable` 이면 `apa state continue <run_id> --pid <새 PID>` 가 새 run_id 를 만든다. 자동 재개는 없다. 상세: `standards/reference/run-recovery.md`.
-
-**외부 액션 (push / draft PR)** — 반드시 계획 → **사용자 확인** → 실행 3단계:
-
-```bash
-apa state action-plan <run_id> push k1 --target-json '{"remote":"origin","branch":"fix/token-expiry","head":"<full sha>"}'
-apa state action-confirm <action_id> --confirmed-by "<이름>"
-apa state action-execute <action_id>
-apa state action-plan <run_id> pr k2 --target-json '{"repository":"owner/repo","branch":"fix/token-expiry","base":"main","head":"<full sha>","title":"fix: …"}'
-apa state actions --run-id <run_id> / action-reconcile <action_id>
-```
-
-원격 상태를 먼저 조회해 중복이면 건너뛰고, 쓰기 결과가 불확실하면 재실행하지 않는다. `deploy`·`confluence_page` 는 기록만 되고 실행 adapter 는 없다.
+**중단 복구** — `apa state resume <run_id>` 는 조회만 한다: `running`(살아 있는 PID 있음) / `done` / `no_checkpoint` / `resumable` / `diverged`(바뀐 경로 목록). `resumable` 이면 새 세션에서 같은 기능 키로 `state start` 를 실행해 이어서 작업한다. 자동 재개는 없다. 상세: `standards/reference/run-recovery.md`.
 
 ## 9a. 토큰 사용 관리
 
@@ -656,7 +635,7 @@ apa observe usage --root service-a --by type --since 2026-11-01        # 기간 
 - `--feature` 와 `--by` 를 둘 다 주지 않으면 `--by type` 이다.
 - 토큰은 backend 별로 낸다. backend 가 하나일 때만 `total` 이 있다. 측정이 빠진 run 이 있으면 `complete: false` 이고 합계는 아는 부분합이다(0 으로 채우지 않는다).
 - 유형별·역할별 통계는 완전히 측정된 표본만 쓴다. `n` 이 측정 표본 수, `n_total` 이 전체이며 `n < 3` 이면 `insufficient_sample` 이다. 일부만 측정된 기능은 `partially_measured` 로 센다.
-- **품질 지표**는 토큰과 나란히 보여 주며 하나의 점수로 합치지 않는다: 역할별 반려 수와 재검토 회차(`review_results`), 인계별 첫 gate 통과 여부, QA 결함 수(`bugs/BUG-*.md` front-matter P0/P1/기타), 사람 개입 횟수(검토 요청 표의 결정 행 + 반복 반려 개입 권고). 출처가 없으면 0 이 아니라 `unknown` 이다. 유형별 보기에는 지표별 평균·중앙값이 붙는다.
+- **품질 지표**는 토큰과 나란히 보여 주며 하나의 점수로 합치지 않는다: 역할별 반려 수와 재검토 회차(`review_results`. 기록 도구는 제거되어 기존 행·가져온 스냅샷만 읽는다), 인계별 첫 gate 통과 여부, QA 결함 수(`bugs/BUG-*.md` front-matter P0/P1/기타), 사람 개입 횟수(검토 요청 표의 결정 행 + 반복 반려 개입 권고). 출처가 없으면 0 이 아니라 `unknown` 이다. 유형별 보기에는 지표별 평균·중앙값이 붙는다.
 - 결과의 `limitations` 에 아래 한계가 함께 나온다.
 
 **예산** — `.agent-config.json` `token_budget` 에 입력 토큰 한도를 둔다. 유형별은 기능 전체, 역할별은 실행 1회 기준이다.
@@ -750,11 +729,6 @@ QA·릴리스는 완료 검증 절차를 사용한다. 현재 세션의 노출 �
 명시적으로 대체한다. 실제 사용·미사용 사유는 역할 산출물의 Skill Usage에 남긴다.
 자동 설치나 글로벌 설정 변경은 하지 않으며 이 기록은 자동 호출 telemetry와 구분된다.
 
-2026-09-15 설치 보완: `service-a`에 Ponytail을 관리 패키지로 Claude/Codex 양쪽에
-활성화하고, 기존 Claude 설치에서 graphify 및 역할 매핑에 필요한 Superpowers
-스킬 8개를 Codex `.agents/skills`에 추가했다. 기존 Claude 플러그인은 유지한다.
-Ponytail은 backend 보조·lite로 사용하며 테스트 축소 지침보다 플랫폼 정책이 우선한다.
-복사 설치한 외부 스킬은 unmanaged이며 플랫폼 `skill remove` 대상이 아니다.
 
 target 프로젝트에 [graphify](https://github.com/safishamsi/graphify) 를 적용하면 역할 실행이 소스를 통째로 읽는 대신 그래프를 먼저 질의한다. 플랫폼은 `graphify-out/graph.json` 존재를 wrapper 컨텍스트에 메타데이터로 알리고(본문 미주입), 역할 원본이 `graphify query/explain/affected` 를 먼저 쓰도록 지시한다.
 
@@ -789,8 +763,6 @@ uv --directory mcp-server run python ../evals/summarize.py
 uv --directory mcp-server run python ../evals/summarize.py --regress --baseline evals/baseline.json
 ```
 
-역할 지시문 개선 후보는 harness2 방식으로도 만들 수 있다: `python ../evals/ppc.py --host <claude|gemini|copilot|codex> --role <role> --model <id> --tasks seeded-bug --max-minutes 30` (과금). 결과는 `.local/ppc/<run-id>/` 와 improvement **draft** 로 남고, 매칭 평가는 `improvement evaluate … --hosts <host>` 로 같은 호스트만 요구할 수 있다. 상세: `standards/reference/improvement-workflow.md`.
-
 목적은 **회귀 탐지**다. 현재 기준(v4): 두 AI × 5과제 × 3회 = 30/30 통과. 표본이 작으므로 AI 간 우위를 주장하지 않는다. 절차·제한: `evals/README.md`.
 
 ## 12. 인터페이스 요약
@@ -800,8 +772,8 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | 명령 | 용도 |
 |---|---|
 | `new-feature <name> [--root] [--contract work-v1]` | 산출물 scaffold |
-| `gate-check <name> [--root] [--agent] [--verify] [--verify-profile] [--risk-base] [--evidence]` | 게이트. 실패 시 exit 1 |
-| `handoff <from> <to> <name> [--root] [--purpose] [--verify/--no-verify] [--verify-profile] [--risk-base] [--evidence]` | 인계 검증 |
+| `gate-check <name> [--root] [--agent] [--verify] [--verify-profile] [--risk-base]` | 게이트. 실패 시 exit 1 |
+| `handoff <from> <to> <name> [--root] [--purpose] [--verify/--no-verify] [--verify-profile] [--risk-base]` | 인계 검증 |
 | `list-artifacts <name> [--root]` | 문서 목록·status |
 | `run <role> <name> [--ai auto\|claude\|codex\|gemini\|copilot] [--model] [--root] [--requirements] [--action] [--scope] [--focus] [--as-of] [--timeout-sec] [--dry-run]` | 다른 AI 로 역할 위임 실행 (명시 요청 시) |
 | `project-add <path\|git-url> [--project-id] [--into] [--default]` | 대상 등록 (URL 은 첫 workspace 에 clone) |
@@ -809,30 +781,30 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | `project-migrate [--dry-run]` | `.active-project`·env 값을 레지스트리로 이전 |
 | `project-register/list/use/rebind/unregister` | 프로젝트 레지스트리, 기본 타겟 전환 |
 | `verify-profile approve <id> --reviewer` | 검증 정의 검토 기록 |
-| `state …` | 실행 기록·복구·외부 액션 (§9) |
+| `state …` | 실행 기록·복구 (§9) |
 | `skill …` | 스킬 관리 (§10) |
 | `project-publish-set <id> --target none\|confluence\|notion …` / `project-publish-show <id>` | 프로젝트별 게시 대상 |
 | `publish <feature> [--root] [--dry-run]` / `publish --spec <slug> [--allow-draft] [--adopt-from]` / `publish --spec-index` | 산출물·SPEC·INDEX 게시 (명시 호출만, §5a) |
 | `spec new\|list\|index\|history-add\|bootstrap [--root]` | 기능 SPEC (§5a) |
 | `feature-archive <name> [--undo] [--force] [--root]` | 끝난 작업 보관 (front-matter `archived: true`) |
 | `project-spec-set <id> --required true\|false` | SPEC 연결을 backend 인계 조건으로 (사용자 실행, CLI 전용) |
-| `route` `graph` `experience` `observe` `doctor` `feedback` `improvement` | 라우팅 확인, 코드 그래프(§10b), 경험 라이브러리, 관측·토큰 점검·`observe usage` 리포트(§9, §9a), 진단, 피드백·지침 개선 |
+| `route` `graph` `experience` `observe` `doctor` | 라우팅 확인, 코드 그래프(§10b), 경험 라이브러리, 관측·토큰 점검·`observe usage` 리포트(§9, §9a), 진단 |
 
-**MCP 툴** (67)
+**MCP 툴** (63)
 
 | 그룹 | 툴 |
 |---|---|
 | 플랫폼 | `feature_scaffold` `feature_list_artifacts` `feature_gate_check` `feature_render_view` `handoff_validate` `project_init` `standards_read` `standards_list` `hello` |
 | 프로젝트 | `project_register` `project_list` `project_use` `project_rebind` `project_unregister` |
-| 역할 wrapper (cli: auto\|claude\|codex\|gemini\|copilot, 다른 AI 위임 시에만) | `plan_run` `backend_run` `review_run` `audit_run` `qa_run` `release_run` `investment_run` `quant_run` `investment_risk_run` |
-| 실행 기록 | `run_start` `run_end` `run_heartbeat` `run_checkpoint` `run_resume` `runs_list` `review_result_record` `review_cycle_status` `usage_summary` |
+| 역할 wrapper (cli: auto\|claude\|codex\|gemini\|copilot, 다른 AI 위임 시에만) | `plan_run` `backend_run` `review_run` `audit_run` `qa_run` `release_run` `investment_run` |
+| 실행 기록 | `run_start` `run_end` `run_heartbeat` `run_checkpoint` `run_resume` `runs_list` `usage_summary` |
 | 관측 (§9a) | `observe_status` `observe_efficiency` `usage_report` `observe_collect` `observe_capture` `doctor` `otel_collector` `otel_summary` |
 | 스킬 | `skill_add` `skill_list` `skill_enable` `skill_disable` `skill_remove` |
 | 경험·그래프 | `experience_add` `experience_list` `graph_status` `graph_impact` |
 | 기능 SPEC (§5a) | `spec_new` `spec_list` `spec_index` `spec_history_add` `spec_bootstrap` `feature_archive` |
 | 연동 (선택, env 필요) | `confluence_fetch_page` `confluence_list_space` `confluence_create_page` `confluence_attach_file` `confluence_update_page` `confluence_sync_feature` / `notion_sync_feature` `publish_feature` `publish_spec` / `apidog_list_endpoints` `apidog_export_openapi` `apidog_fetch_endpoint_detail` |
 
-**Slash commands**: `/init-project <name> <pkg> [opts]`, `/new-feature <name>`, `/gate-check <name>`, `/handoff <next-agent> <feature>`, `/retrospective <feature>`(선택, 어떤 흐름에도 강제되지 않음), `/doctor`, `/efficiency`, `/feedback`, `/improve`.
+**Slash commands**: `/init-project <name> <pkg> [opts]`, `/new-feature <name>`, `/gate-check <name>`, `/handoff <next-agent> <feature>`, `/retrospective <feature>`(선택, 어떤 흐름에도 강제되지 않음), `/doctor`, `/efficiency`.
 
 **Hooks** (`.claude/settings.json` → `scripts/hooks/platform_hook.py`): `PreToolUse`(Bash 파괴 명령 차단, 허용 범위·기본 타겟을 바꾸는 `project-*` 명령과 `.agent-projects.json` 쓰기, `observe capture on`(Bash·MCP `observe_capture(confirm=true)`)과 MCP `publish_spec(confirm=true 또는 allow_draft)` 은 사용자 확인 `ask`, graphify 우선 안내) · `PostToolUse`(Edit/Write — `.kt` ktlint, `docs/**/*.md` front-matter 경고) · `UserPromptSubmit`(시크릿 경고) · `SessionStart`(역할 본문·모델 동기화, 미설치 checkout 이면 `setup.sh` 안내) · `Stop`/`SessionEnd`(`scripts/hooks/observe_collect.py` 가 `observe collect` 를 분리 실행하고 바로 끝난다. 이 두 항목과 MCP 도구용 `PreToolUse` 항목(`observe_capture`, `publish_spec`)은 `sync_claude_settings.py` 가 생성한다). 권한(`.claude/settings.local.json`)은 `setup.sh` 또는 `python3 scripts/sync_claude_settings.py` 가 만든다.
 
@@ -843,14 +815,14 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | `preferred_cli` | `codex` | wrapper `cli="auto"` 의 fallback |
 | `cli_models` | `{}` | 외부 CLI 모델 핀 (`release_run(model=)` 등) |
 | `model_tiers` | high/mid/low × claude(`opus`/`sonnet`/`haiku`)·copilot(`claude-opus-5.5`/`claude-sonnet-5.5`/`claude-haiku-5.5`)·gemini(`auto`/`auto`/`flash-lite`), codex 미지정 | tier 별 backend 모델. `scripts/models_refresh.py` 로 로컬 카탈로그와 비교 |
-| `role_tiers` | planner·backend·reviewer·security·dba·investment·quant·investment-risk high, qa·cicd·orchestrator mid | 역할 → tier. Claude subagent·Copilot agent `model:` 과 wrapper 기본 모델의 출처 |
+| `role_tiers` | planner·backend·reviewer·security·dba·investment high, qa·cicd·orchestrator mid | 역할 → tier. Claude subagent·Copilot agent `model:` 과 wrapper 기본 모델의 출처 |
 | `host_models` | `{gemini:{}, copilot:{}}` | 선택적 역할별 핀 (`{host: {role: model}}`), tier 보다 우선. copilot 은 `.github/agents` model 에도 반영 |
 | `claude_models` | 없음 (legacy) | 있으면 Claude 역할별 핀으로 tier 보다 우선 (하위 호환) |
 | `verify_profiles` | platform, gradle, pytest | `{argv, cwd, timeout_sec, scope{acs}}` |
 | `gate_verify_command` | `""` | legacy shell 문자열(shell-compat). 비우면 프로필만 |
 | `risk_rules.paths` | auth/security/migration/Secret/api/v* | fnmatch 위험 경로 |
 | `retry.verification` | `{max_attempts: 1, max_minutes: 15}` | 검증 재시도 예산 |
-| `gate.evidence_enforced` / `gate.policy_enforced` | `false` | 보고 → 차단 전환 |
+| `gate.policy_enforced` | `false` | 보고 → 차단 전환 |
 | `observability.enabled` | `true` | 자동 기록 on/off |
 | `pricing` | 없음 → 비용 null | 모델별 단가 snapshot (`run-events.md` 참고) |
 | `token_budget` | 없음 → `usage.status: unknown` | 입력 토큰 한도 `{types: {work, light, full}, roles: {<role>: n}}`. gate·handoff 경고 전용 (§9a) |
@@ -867,9 +839,7 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | reviewer | reviewer.md 직접 리뷰 절차 | graphify, verification-before-completion, receiving-code-review | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | security | security.md 감사 절차 | security-scan, ai-red-team, app-pentest, graphify, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | dba | dba.md 스키마·쿼리 검토 | whodb-dba, graphify, verification-before-completion, systematic-debugging | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| investment | investment.md 근거·반대 근거 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| quant | quant.md 전문 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| investment-risk | investment-risk.md 전문 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
+| investment | investment.md 근거·전략·위험 검토, 반대 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | qa | verification-before-completion | systematic-debugging, graphify | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
 | cicd | verification-before-completion | finishing-a-development-branch(점검 절차만) | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
 | orchestrator | 공통 역할 라우팅(내장) | verification-before-completion | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
@@ -881,8 +851,6 @@ CLI 기본값(`~/.codex/config.toml` 의 `model`)을 쓴다. 스킬 원본은 `s
 - **직접 세션은 세션 모델을 따른다.** 대화 중인 세션이 역할을 직접 수행하면 그 세션의 모델로 실행된다. tier 는 Claude subagent(`.claude/agents` `model:`), Copilot custom agent(`.github/agents` `model:`), wrapper(`run`/`*_run`) 선택에만 적용된다.
 - **별칭과 갱신:** Claude(`opus`/`sonnet`/`haiku`)와 Gemini(`auto`/`flash-lite`)는 별칭이다. 별칭은 설치된 CLI 버전에 들어 있는 모델 표로 해석되므로 CLI 를 업데이트해야 바뀐다. 스스로 최신 모델을 따라가지는 않는다. Gemini high/mid 는 `auto` 다. Gemini CLI 0.70.0 에서 `-m auto` 는 `-m` 을 주지 않은 것과 같은 CLI 기본값(요청마다 Pro/Flash 를 고르는 auto 라우팅)이다(`bundle/gemini-*.js` `resolvedModel`). preview 접근이 있으면 3.x preview 계열, 없으면 `gemini-2.5-pro` 계열로 해석되므로 계정에 따라 다르다. low 의 `flash-lite` 는 0.70.0 에서 `gemini-3.1-flash-lite`(최신 GA 접근이 있으면 `gemini-3.5-flash-lite`)다. Copilot 과 Codex 는 정확한 ID 가 필요하므로 `python3 scripts/models_refresh.py` 로 로컬 CLI 카탈로그(`copilot help config`, `codex debug models`)와 비교한다. 기본은 보고만 한다(AI 호출 없음, CLI 가 없으면 `unavailable`, 일부만 실패하거나 카탈로그가 이상하면 그 backend 만 `error`). `--write --backend copilot|codex [--tier high|mid|low]` 일 때만 고른 backend(·tier)의 `model_tiers` 값을 바꾸며, 상태가 `ok` 가 아닌 backend 는 쓰지 않는다. 그 뒤 `python3 scripts/sync_claude_settings.py --agents-only` 로 adapter 를 갱신한다.
 - 역할의 tier 를 바꾸려면 `role_tiers` 만 고친다. 특정 역할만 고정하려면 `host_models.<host>.<role>`(또는 Claude 의 legacy `claude_models.<role>`)을 쓴다. 명시 `--model` 이 항상 우선이다. adapter(`.claude/agents`, `.github/agents` 의 `model:`)는 wrapper 와 같은 순서로 해석한다: `routing.roles.<role>.models.<host>` > `cli_models.<host>` > `host_models.<host>.<role>` > `claude_models.<role>`(Claude 만) > tier. 프로젝트별 route 는 wrapper 에만 적용된다. `role_tiers` 에 정의되지 않은 tier 나 모르는 역할이 있으면 sync 와 `--check` 가 오류로 끝난다.
-
-반려 개입 임계는 설정이 아니라 `state review-status --threshold`(기본 3) 로 조회 시 지정한다.
 
 `AGENT_PLATFORM_STATE_DB` 환경변수로 state DB 경로를 바꿀 수 있다.
 
@@ -898,7 +866,7 @@ CLI 기본값(`~/.codex/config.toml` 의 `model`)을 쓴다. 스킬 원본은 `s
 
 ## 15. Reference
 
-`standards/reference/` — `getting-started.md` `setup.md` `mcp-tools.md` `role-skills.md` `harness2-usage.md` `evidence-gates.md` `run-recovery.md` `run-events.md` `observability-otel.md` `skill-management.md` `backend-capabilities.md` `backend-phase-flow.md` `cicd-release-policy.md` `apidog-integration.md` `confluence-integration.md` `notion-integration.md` `evolution-closeout.md` · `workflows/feature-flow.md` `hotfix-flow.md` · `evals/README.md`
+`standards/reference/` — `getting-started.md` `setup.md` `mcp-tools.md` `role-skills.md` `harness2-usage.md` `run-recovery.md` `run-events.md` `observability-otel.md` `skill-management.md` `backend-capabilities.md` `backend-phase-flow.md` `cicd-release-policy.md` `apidog-integration.md` `confluence-integration.md` `notion-integration.md` `evolution-closeout.md` · `workflows/feature-flow.md` `hotfix-flow.md` · `evals/README.md`
 
 ## License
 
@@ -940,24 +908,23 @@ READY도 거래 승인이 아니다. 조회 도구·자료가 없으면 INSUFFIC
 제품 코드 변경·브로커 주문·자동 실거래 전환은 이 역할의 범위에 포함되지 않는다.
 기존 planner/backend/reviewer/security/qa 흐름에 투자 보고서를 필수로 강제하지 않는다.
 
-### 전략 검증과 투자 위험 역할
+### 한 보고서의 세 관점과 반대 검토
 
-| 역할 | 산출물 | 책임 |
-|---|---|---|
-| `investment` | `INVESTMENT-REPORT.md` | 투자 가설·출처·반대 근거 |
-| `quant` | `QUANT-REPORT.md` | 전략 명세·통계·백테스트 타당성 |
-| `investment-risk` | `INVESTMENT-RISK.md` | 노출·손실 시나리오·위험 통제 |
-
-`INVESTMENT-REPORT`·`QUANT-REPORT`는 백테스트 검증 항목에 **평가 구간 길이·포함 레짐 수·
+`investment` 역할 하나가 `INVESTMENT-REPORT.md` 하나에 근거·논거(thesis), 전략·통계(strategy),
+노출·시나리오·통제(risk)를 나눠 쓴다. 요청 관점은 `parts`(CLI `--parts thesis strategy risk`)로 고르고,
+요청하지 않은 절은 제목을 남기고 `not_reviewed` 로 둔다. 전략·통계 절은 백테스트 검증 항목에 **평가 구간 길이·포함 레짐 수·
 구간 선택 근거**를 요구한다. 선택 근거가 없으면 결과를 한계로 표시하고 짧거나 단일 레짐
 구간의 성과를 일반화하지 않는다. 외부 연구를 인용할 때는 평가 구간·표본·기준선·비용 가정을
 함께 적고, 본문과 표가 다르면 단위·각주·정정본을 확인한 뒤 미해결 불일치를 표시한다
 (`standards/reference/investment-development.md`).
 
-세 역할은 같은 target 작업 폴더를 사용하며 결과를 planner에 전달한다.
-`quant`는 qa의 테스트 실행을, `investment-risk`는 security의 소프트웨어 보안 감사를 대체하지 않는다.
-CLI는 `run quant` / `run investment-risk`, MCP는 `quant_run` / `investment_risk_run`이며
-investment와 동일하게 `requirements`·`as_of`·`root`를 받는다.
+**Counter-review**(5절)는 작성자가 채우지 않는다. 새 세션의 별도 실행이 보고서와 인용 출처만 받아 채운다.
+가능하면 작성자와 다른 backend 로 `investment_run(..., cli=<다른 backend>, parts=["challenge"])`
+(CLI `run investment <feature> --parts challenge --ai <backend>`)를 쓴다. challenge 실행은 5절만 바꾸고
+보고서를 draft 로 되돌리며, 작성자와 같은 backend 면 경고를 낸다.
+전략·통계 검토는 qa의 테스트 실행을, 위험 검토는 security의 소프트웨어 보안 감사를 대체하지 않는다.
+예전 `quant`·`investment-risk` 역할과 `QUANT-REPORT.md`·`INVESTMENT-RISK.md`는 `investment` 로 합쳐졌다.
+기존 두 보고서는 gate·목록에서 그대로 유효한 legacy 문서이며 새로 만들지 않는다.
 [my-stock 실행 요청문과 연결 절차](standards/reference/my-stock-investment-workflow.md)를 참고한다.
 
 
@@ -1000,25 +967,18 @@ uv --directory mcp-server run agent-platform-agent skill list --project-id agent
 ```
 
 
-### 수집 진단과 명시적 피드백
+### 수집 진단
 
 ```bash
 uv --directory mcp-server run agent-platform-agent doctor --root "$PWD"
 uv --directory mcp-server run agent-platform-agent observe status --root "$PWD"
-# summary JSON을 stdin으로 전달 (대화 전체가 아닌 선택한 피드백)
-uv --directory mcp-server run agent-platform-agent feedback add --root "$PWD" --source-kind manual --kind correction < feedback.json
-uv --directory mcp-server run agent-platform-agent feedback list --root "$PWD"
-uv --directory mcp-server run agent-platform-agent feedback show FEEDBACK_ID --root "$PWD"
-uv --directory mcp-server run agent-platform-agent feedback purge --root "$PWD"
 ```
 
 `doctor`는 hook 설정과 실제 실행을 구분하고 backend별 최근 기록 및 수집 heartbeat를
 표시한다. `observed`는 최근 polling 증거이며 현재 세션 수집 완료를 보증하지 않는다.
-피드백 본문은 별도 `.local/learning.db`에 30일 보관하며 state export에는 포함하지 않는다.
-Claude에는 `/doctor`, `/feedback` 진입점이 있고 Codex에서도 같은 CLI를 사용할 수 있다.
-규칙 자동 수정이나 학습 daemon은 실행하지 않는다. 업데이트 후 기존 조회 서버는 재시작한다.
+Claude에는 `/doctor` 진입점이 있고 Codex에서도 같은 CLI를 사용할 수 있다.
+업데이트 후 기존 조회 서버는 재시작한다.
 Claude SessionStart는 agent adapter만 동기화하며 오류를 경고로 표시한다.
-[계약·보관·한계](standards/reference/feedback-observation.md)를 참고한다.
 
 ### 경험 라이브러리 (harness2)
 
@@ -1030,32 +990,11 @@ apa experience add --root . --role backend --feature fix/login-bug < lesson.json
 apa experience list --root . --status draft
 apa experience approve backend/fix__login-bug__1 --root .
 apa experience reject backend/fix__login-bug__2 --root . --reason "재현 안 됨"
-apa experience promote --root <platform> --entry /path/a::backend/fix__x__1 /path/b::backend/features__y__2
 ```
 
-전체 사용법(호스트 선택·경험 라이브러리·PPC): [standards/reference/harness2-usage.md](standards/reference/harness2-usage.md)
+전체 사용법(호스트 선택·경험 라이브러리): [standards/reference/harness2-usage.md](standards/reference/harness2-usage.md)
 
-항목당 4KB·역할당 approved 30개 상한, 근거 파일 실존·비밀 패턴 검사. `promote` 는 서로 다른 프로젝트 2곳 이상의 approved 교훈을 feedback 으로 묶고, 이후 `improvement propose` 로 `standards/agents/<role>.md` 개선 후보를 만든다. 자동 승인·커밋은 없다.
-
-### 피드백을 지침 개선으로 연결
-
-`improvement propose/list/show/evaluate/review/apply/revert`로 선택한 피드백에서
-개선 후보를 만들고, Claude/Codex 기존·후보 지침을 각각 3회 이상 평가한 뒤
-명시적 검토를 거쳐 적용할 수 있다. 모든 명령에 `--root`가 필요하며 후보 JSON은
-`trigger`, `action`, `target`, `replacement`를 받는다.
-
-```bash
-uv --directory mcp-server run agent-platform-agent improvement list --root "$PWD"
-uv --directory mcp-server run agent-platform-agent improvement show CANDIDATE_ID --root "$PWD"
-uv --directory mcp-server run agent-platform-agent improvement apply CANDIDATE_ID --root "$PWD" --dry-run
-```
-
-적용 대상은 이 플랫폼의 `standards/agents/*.md`, `standards/reference/*.md`로
-제한한다. 평가 통과가 자동 승인은 아니며 원본·평가 기록 변경과 근거 소실은
-적용을 차단한다. 되돌리기는 이후 사용자 수정이 없을 때만 가능하다.
-Claude `/improve`와 양쪽 backend 공통 CLI의
-[전체 절차·평가 한계·중단 복구](standards/reference/improvement-workflow.md)를 참고한다.
-state DB schema 7 업데이트 후 기존 관측 서버를 재시작해야 한다.
+항목당 4KB·역할당 approved 30개 상한, 근거 파일 실존·비밀 패턴 검사. 여러 프로젝트에서 반복된 approved 교훈은 사람이 검토해 `standards/agents/<role>.md` 에 직접 반영한다. 자동 승인·커밋은 없다.
 
 ### 토큰 사용량 점검과 맥락 절약
 

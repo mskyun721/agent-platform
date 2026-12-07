@@ -43,7 +43,10 @@ def summarize(runs, *, total, limit, workspace=None):
 
 
 def report(root):
-    from agent_platform_mcp.tools import learning, llm_view
-    workspace = str(learning.context(root).path)
+    from agent_platform_mcp import config
+    from agent_platform_mcp.tools import llm_view
+    if not root:
+        raise ValueError('explicit project root required')
+    workspace = str(config.resolve_project(root).path)
     sample = llm_view.list_runs(500)
     return summarize(sample['runs'], total=sample['total'], limit=sample['limit'], workspace=workspace)

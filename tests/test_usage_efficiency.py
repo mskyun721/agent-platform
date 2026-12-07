@@ -38,12 +38,14 @@ class UsageEfficiencyTest(unittest.TestCase):
         from unittest.mock import patch
         from pathlib import Path
         rows=[self.row('a'),self.row('b',workspace='/other')]
-        with patch('agent_platform_mcp.tools.learning.context',return_value=SimpleNamespace(path=Path('/project'))) as context, patch(
+        with patch('agent_platform_mcp.config.resolve_project',return_value=SimpleNamespace(path=Path('/project'))) as context, patch(
             'agent_platform_mcp.tools.llm_view.list_runs',return_value={'runs':rows,'total':2,'limit':500}) as listing:
             report=usage_efficiency.report('registered-project')
         context.assert_called_once_with('registered-project')
         listing.assert_called_once_with(500)
         self.assertEqual(report['sample_records'],1)
+        with self.assertRaisesRegex(ValueError,'explicit project root required'):
+            usage_efficiency.report('')
 
     def test_cli_dispatch_and_required_root(self):
         import contextlib

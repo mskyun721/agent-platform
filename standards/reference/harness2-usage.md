@@ -1,12 +1,11 @@
 # harness2 기능 사용법
 
-google-research/harness2 개념을 도입한 세 기능의 실사용 안내다.
+google-research/harness2 개념을 도입한 두 기능의 실사용 안내다.
 
 | 기능 | 무엇을 하나 | 과금 |
 |---|---|---|
 | 호스트 동등 지원 | Claude Code·Gemini CLI·Copilot CLI 중 하나로 전체 흐름을 단독 수행 | 평소 사용과 같음 |
 | 경험 라이브러리 | handoff 직전 근거 있는 교훈을 draft로 기록 → 승인한 것만 다음 작업에서 참고 | 없음 (파일 기록) |
-| Propose–Probe–Compose (PPC) | 역할 지시문 개선 후보를 여러 개 만들고 fixture로 실행·비교해 하나로 합침 | **있음** (모델 호출) |
 
 아래 `apa`는 다음 별칭이다.
 
@@ -163,117 +162,15 @@ apa experience reject  backend/fix__login-bug__2 --root . --reason "재현 안 �
 
 자동 승인은 없다. 승인·반려는 사용자나 담당 역할이 명시적으로 결정한다.
 
-### 2.4 플랫폼 지침으로 승격
+### 2.4 플랫폼 지침으로 반영
 
-서로 다른 프로젝트 2곳 이상에서 같은 교훈이 approved 되었을 때:
-
-```bash
-apa experience promote --root /ABS/PATH/agent-platform \
-  --entry /path/service-a::backend/fix__x__1 /path/service-b::backend/features__y__2
-```
-
-promote는 플랫폼에 feedback 레코드를 만든다. 이후 기존 improvement 절차로 `standards/agents/<role>.md` 개선 후보를 만든다([improvement-workflow.md](improvement-workflow.md)).
+서로 다른 프로젝트 2곳 이상에서 같은 교훈이 approved 되었으면 사람이 검토해 `standards/agents/<role>.md`를 직접 고친다. 자동 승격 도구는 없다.
 
 ---
 
-## 3. Propose–Probe–Compose (PPC)
-
-역할 지시문(`standards/agents/<role>.md`) 개선 후보를 자동으로 만든다. 실행 순서는 다음과 같다.
-
-1. 현재 지시문으로 fixture를 실행한다.
-2. 일반 개선(INV)과 도메인 개선(DOM) 후보를 만든다. DOM은 approved 경험을 근거로 쓴다.
-3. 후보를 같은 fixture로 실행한다.
-4. 실행 기록의 차이를 근거로 합성안을 만든다.
-5. 합성안을 다시 실행한다.
-6. 합성안과 원본 중 하나를 블라인드로 선택한다.
-
-### 3.1 실행 전 확인
-
-- **과금된다.** k=1이면 fixture 실행 4회, 모델 세션 4회(3k+1)다. k는 1~4다.
-- 선택한 호스트 CLI가 설치·로그인되어 있어야 한다. 없으면 즉시 실패한다.
-- DOM 후보의 품질은 approved 경험에 달려 있다. `--project`의 `docs/experience/<role>/INDEX.md`에 승인 항목이 있을 때 효과가 있다.
-- Gemini는 API 과부하(503)로 실패한 이력이 있다. 먼저 `apa run reviewer … --ai gemini`로 연결을 확인한다.
-
-### 3.2 실행
-
-```bash
-cd /ABS/PATH/agent-platform
-uv --directory mcp-server run --locked --dev python ../evals/ppc.py \
-  --host gemini --role backend --model <모델ID> \
-  --k 1 --tasks seeded-bug --max-minutes 30 \
-  --project /ABS/PATH/service-a
-```
-
-| 옵션 | 의미 |
-|---|---|
-| `--host` | `claude`, `codex`, `gemini`, `copilot` 중 하나. 전 과정이 이 호스트로만 실행된다 |
-| `--role` | 개선할 역할 (fixture가 코딩 과제라 `backend`가 적합) |
-| `--model` | 호스트의 모델 ID |
-| `--k` | 병렬 폭 1~4 (기본 1) |
-| `--tasks` | 쉼표 구분 fixture: `small-feature`, `seeded-bug`, `broken-test`, `api-add`, `skill-remove` |
-| `--max-minutes` | 전체 시간 상한. 초과 시 `budget_exhausted` |
-| `--project` | 경험 INDEX를 읽을 프로젝트 경로 또는 project_id |
-| `--seed` | 블라인드 섞기 시드 (기본 0) |
-| `--no-improvement` | 결과를 improvement draft로 등록하지 않음 |
-
-### 3.3 결과 확인
-
-결과 위치: `.local/ppc/<run-id>/`
-
-| 파일 | 내용 |
-|---|---|
-| `result.json` | 상태, 선택 결과(`selection.chosen`, `why`), 등록된 feedback/candidate ID |
-| `ledger.json` | 실행·세션 장부 (4k rollouts / 3k sessions 검증) |
-| `candidates/*.md`, `finals/*.md` | 후보·합성 지시문 |
-| `rollouts/*.json` | fixture 실행 기록 |
-
-`status` 값:
-
-| 값 | 의미 |
-|---|---|
-| `completed` | 정상 종료. `changed`가 true면 원본보다 나은 안이 선택됨 |
-| `no_valid_proposals` | 모든 후보가 형식 오류 등으로 원본으로 돌아감 |
-| `budget_exhausted` | 시간 초과. 부분 장부와 후보는 남음 |
-| `registration_failed` | 선택은 됐으나 improvement 등록 실패 |
-| `failed` | 그 외 오류 |
-
-### 3.4 적용
-
-원본보다 나은 안이 선택되면 improvement **draft**로만 등록된다. 적용 절차는 기존과 같다.
-
-```bash
-apa improvement show <candidate_id> --root "$PWD"
-apa improvement evaluate <candidate_id> --root "$PWD" --baseline … --candidate … --hosts gemini
-apa improvement review <candidate_id> --root "$PWD" --decision approved --reviewer <이름>
-apa improvement apply <candidate_id> --root "$PWD" --dry-run
-apa improvement apply <candidate_id> --root "$PWD"
-```
-
-- `--hosts gemini`로 지정하면 해당 호스트의 기록만으로 매칭 평가한다. 기본값은 claude와 codex다.
-- PPC 실행 기록은 `instruction_mode=ppc`로 분리되어 회귀 기준선에 섞이지 않는다.
-
-### 3.5 안전장치
-
-- 후보는 `# ` 섹션 단위로만 편집한다. 생략한 섹션은 그대로 유지되고, 섹션 삭제는 불가하다.
-- 정책 성격의 섹션(Rules, Security, Approval, Quality Gate, Boundaries, Completion 등)은 기존 줄을 지울 수 없고 추가만 가능하다.
-- "규칙을 무시/우회하라"는 문구는 거부한다.
-- 비밀값 패턴이 있거나 64KB를 넘는 후보는 거부한다.
-- 합성·선택 단계의 모델은 fixture 채점 기준이나 정답을 보지 않는다.
-- 자동 승인·자동 적용·자동 커밋은 없다.
-
-### 3.6 알려진 한계
-
-- k≥2이면 원본만 실행 기록이 k개라 블라인드 선택이 완전하지 않다.
-- PPC rollout과 매칭 eval의 실행 조건(셸 허용, 지시문 위치)이 달라, 개선이 매칭 eval에서 그대로 재현되지 않을 수 있다.
-- Ctrl-C나 파일 오류로 중단되면 `result.json`이 남지 않을 수 있다.
-- fixture가 모두 코딩 과제다. reviewer 같은 비구현 역할에는 근거가 약하다.
-
----
-
-## 4. 추천 순서
+## 3. 추천 순서
 
 1. 사용할 호스트를 하나 정하고 `apa doctor --root .`로 확인한다.
 2. 그 호스트로 실제 기능 몇 개를 끝까지 진행한다. handoff마다 `experience list --status draft`를 확인한다.
 3. 근거가 확실한 교훈만 approve한다.
-4. approved가 몇 개 쌓이면 `--k 1 --tasks seeded-bug`로 PPC를 한 번 실행한다.
-5. 결과가 `changed: true`이면 improvement 절차로 평가·검토 후 적용한다.
+4. 여러 프로젝트에서 반복된 approved 교훈은 검토 후 역할 지침에 직접 반영한다.

@@ -27,7 +27,7 @@ from agent_platform_mcp.tools import publish as publish_tools
 from agent_platform_mcp.tools import apidog as apidog_tools
 from agent_platform_mcp.tools import skill_packages, skills
 from agent_platform_mcp.tools import observation, state_queries, store
-from agent_platform_mcp.tools import recovery, graph, investment, quant, investment_risk
+from agent_platform_mcp.tools import recovery, graph, investment
 from agent_platform_mcp.tools import spec as spec_tools
 from agent_platform_mcp.tools import spec_publish as spec_publish_tools
 
@@ -157,15 +157,6 @@ def doctor(root: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-def review_result_record(task_id: str, role: str, decision: str, artifact: str, code_fingerprint: str,
-                         reviewer_id: str, decision_id: str, root: str | None = None,
-                         run_id: str | None = None) -> dict[str, Any]:
-    """Record an explicit owning review decision with a caller-stable deduplication ID."""
-    return observation.review_result_record(task_id, role, decision, artifact, code_fingerprint,
-                                            reviewer_id, decision_id, root, run_id)
-
-
-@mcp.tool()
 def usage_summary(project_id: str | None = None, since: str | None = None) -> dict[str, Any]:
     """Summarize known token fields, missingness and recorded price snapshots."""
     return state_queries.usage_summary(project_id, since)
@@ -176,13 +167,6 @@ def runs_list(project_id: str | None = None, since: str | None = None) -> dict[s
     """Query recorded runs; absent usage remains unavailable."""
     with store.open() as db:
         return {"runs": db.runs(project_id, since)}
-
-
-@mcp.tool()
-def review_cycle_status(task_id: str, project_id: str, threshold: int = 3) -> dict[str, Any]:
-    """Read role-specific rejection counters; threshold recommends intervention only."""
-    with store.open() as db:
-        return db.review_status(project_id, task_id, threshold)
 
 
 @mcp.tool()
@@ -281,7 +265,6 @@ def feature_gate_check(
     name: str, agent: str | None = None, verify: bool = False,
     root: str | None = None, verify_profile: str | None = None,
     risk_base: str | None = None,
-    evidence: bool = False,
 ) -> dict[str, Any]:
     """Validate front-matter and links for a feature.
 
@@ -294,7 +277,7 @@ def feature_gate_check(
     A missing profile or execution error fails verification. Policy changes
     are advisory in P0. Raw build output is omitted.
     """
-    return feature_tools.gate_check(name, agent=agent, verify=verify, root=root, verify_profile=verify_profile, risk_base=risk_base, evidence=evidence)
+    return feature_tools.gate_check(name, agent=agent, verify=verify, root=root, verify_profile=verify_profile, risk_base=risk_base)
 
 
 @mcp.tool()
@@ -317,7 +300,6 @@ def handoff_validate(
     root: str | None = None, verify: bool | None = None,
     verify_profile: str | None = None, purpose: str | None = None,
     risk_base: str | None = None,
-    evidence: bool = False,
 ) -> dict[str, Any]:
     """Validate plan_review, implementation_complete or rejected-result rework.
 
@@ -327,7 +309,7 @@ def handoff_validate(
     """
     return handoff_tools.validate(
         from_agent, to_agent, feature, root=root, verify=verify,
-        verify_profile=verify_profile, purpose=purpose, risk_base=risk_base, evidence=evidence,
+        verify_profile=verify_profile, purpose=purpose, risk_base=risk_base,
     )
 
 
@@ -350,26 +332,6 @@ def experience_list(root: str | None = None, role: str | None = None, status: st
 
 
 @mcp.tool()
-def quant_run(
-    feature: str, requirements: str, as_of: str, cli: str = "auto",
-    dry_run: bool = False, timeout_sec: int = 600, root: str | None = None, model: str | None = None,
-) -> dict[str, Any]:
-    """Draft a quant report via explicitly delegated read-only CLI; no trading."""
-    return quant.run(feature, requirements=requirements, as_of=as_of, cli=cli,
-                        dry_run=dry_run, timeout_sec=timeout_sec, root=root, model=model)
-
-
-@mcp.tool()
-def investment_risk_run(
-    feature: str, requirements: str, as_of: str, cli: str = "auto",
-    dry_run: bool = False, timeout_sec: int = 600, root: str | None = None, model: str | None = None,
-) -> dict[str, Any]:
-    """Draft a investment-risk report via explicitly delegated read-only CLI; no trading."""
-    return investment_risk.run(feature, requirements=requirements, as_of=as_of, cli=cli,
-                        dry_run=dry_run, timeout_sec=timeout_sec, root=root, model=model)
-
-
-@mcp.tool()
 def investment_run(
     feature: str,
     requirements: str,
@@ -378,14 +340,18 @@ def investment_run(
     dry_run: bool = False,
     timeout_sec: int = 600,
     root: str | None = None, model: str | None = None,
+    parts: list[str] | None = None,
 ) -> dict[str, Any]:
     """Draft INVESTMENT-REPORT.md via a read-only CLI toolset; no trading.
 
     Explicit delegation only. as_of is YYYY-MM-DD; output remains draft.
+    parts: thesis/strategy/risk (default all); unrequested sections say not_reviewed.
+    parts=["challenge"] alone fills only the Counter-review section of an existing report;
+    run it in a fresh session, preferably with a different cli than the author.
     Format validation does not establish financial accuracy or approval.
     """
     return investment.run(feature, requirements=requirements, as_of=as_of, cli=cli,
-                          dry_run=dry_run, timeout_sec=timeout_sec, root=root, model=model)
+                          dry_run=dry_run, timeout_sec=timeout_sec, root=root, model=model, parts=parts)
 
 
 @mcp.tool()

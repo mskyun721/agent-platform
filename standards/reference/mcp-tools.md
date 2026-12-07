@@ -114,10 +114,8 @@ See [skill management](skill-management.md) for ownership and failure handling.
 | `run_checkpoint(run_id, phase, next_action, decisions=None, unresolved=None, verification=None, artifacts=None)` | Store bounded metadata and current workspace identity |
 | `run_heartbeat(run_id, pid)` | Record the actual execution PID without changing another live owner |
 | `run_resume(run_id)` | Inspect process/checkpoint/differences and pending actions; never execute them |
-| `review_result_record(...)` | Record an explicit reviewer decision with a caller-stable decision_id |
 | `runs_list(project_id=None, since=None)` | Query local runs |
 | `usage_summary(project_id=None, since=None)` | Query known usage, missingness and historical cost snapshots |
-| `review_cycle_status(task_id, project_id, threshold=3)` | Query independent role rejection counters |
 
 Raw prompts/source/stdout/stderr are not collected. Unknown usage stays null.
 
@@ -136,12 +134,7 @@ Raw prompts/source/stdout/stderr are not collected. Unknown usage stays null.
 
 Hooks: Claude `Stop`/`SessionEnd` (generated into `.claude/settings.json` by `scripts/sync_claude_settings.py`) and Codex `Stop` (`.codex/hooks.json`) run `scripts/hooks/observe_collect.py`, which detaches `observe collect --root <platform> --all-enabled` (every capture-enabled workspace, even with platform capture off) and returns at once. The Codex entry uses this checkout's absolute, quoted path written by the sync, so `.codex/hooks.json` is a local, gitignored file the sync creates when missing. `observe serve` polls under the same cross-process lock. `observe serve` and `purge-content` have no MCP tool (long-running server; irreversible delete).
 
-`feature_gate_check(..., evidence=True)` and `handoff_validate(..., evidence=True)`
-report code/criterion/profile-bound acceptance evidence. Configuration may enforce
-checks even when omitted. See [evidence gates](evidence-gates.md).
-
-Fresh-session claims and external-action confirmation/execution are explicit CLI
-operations (`state continue`, `state action-*`), not automatic MCP side effects.
+`run_resume` only inspects; it never launches a session or executes `next_action`.
 See [run recovery](run-recovery.md) for limits and manual intervention procedures.
 
 `plan_run`의 `prd`/`all`은 API-SPEC.md(API 변경 시 openapi.yaml)를 작성하고 FLOW.drawio 는 만들지 않는다. 이미 있는 FLOW.drawio 는 gate 가 구조만 검사한다. `task`는 TASK.md만 갱신한다.
@@ -193,7 +186,7 @@ cryptographic attestation, approval, or proof of complete extraction. New files 
 
 ## Investment Research
 
-`investment_run(feature, requirements, as_of, cli="auto", dry_run=False, timeout_sec=600, root=None)`
+`investment_run(feature, requirements, as_of, cli="auto", dry_run=False, timeout_sec=600, root=None, model=None, parts=None)`
 은 명시적 외부 CLI 위임 시 사용한다. `as_of`는 YYYY-MM-DD이며 빈 요구사항·잘못된 날짜는 실행 전에 거부한다.
 기존 feature 작업 폴더가 필요하다(`feature_scaffold` 또는 직접 세션으로 생성).
 Codex는 read-only sandbox에서 Markdown만 출력하고 wrapper가 target의
@@ -201,14 +194,18 @@ Codex는 read-only sandbox에서 Markdown만 출력하고 wrapper가 target의
 형식 오류·비정상 종료 결과는 artifact_invalid로 표시하고 원문을 보관하지 않는다.
 이 검사는 금융 사실·시점·수익률의 자동 검증이 아니다. 직접 세션은 investment 역할 원본을 사용한다.
 보고서는 선택적 입력이며 기존 개발 gate의 필수 산출물에 자동 추가하지 않는다.
-`handoff investment planner`를 사용할 경우 기존 완료 인계의 보고서 승인·정책·증거 조건을 따른다.
+`handoff investment planner`를 사용할 경우 기존 완료 인계의 보고서 승인·정책 조건을 따른다.
 
-### Quant / Investment Risk
+### Parts and Counter-review
 
-`quant_run`과 `investment_risk_run`은 investment_run과 같은 입력·root 해석·dry-run·timeout 계약을 사용한다.
-각각 QUANT-REPORT.md와 INVESTMENT-RISK.md를 draft로 저장한다. 전자는 전략·통계·백테스트 검토,
-후자는 투자 노출·손실 시나리오·통제 검토다. 모두 read-only CLI와 기존 형식 검증·관측을 재사용한다.
-보고서 간 자동 실행이나 개발 gate 필수 문서 추가는 없다. my-stock 연결은
+`investment_run(..., parts=[...])` selects `thesis`, `strategy`, `risk` (default: all three); unrequested
+sections keep their heading and say `not_reviewed`, and the author run always leaves section 5 Counter-review
+as `not_reviewed`. `parts=["challenge"]` alone is the counter-review run: it needs an existing
+INVESTMENT-REPORT.md, gives the child CLI only the shared policy and that report (no other work-folder
+document metadata), replaces only section 5, resets `status` to draft, records `counter_review_backend`,
+and warns when the backend equals the author's `ai_backend`. Run it in a fresh session, preferably with a
+different `cli`. The former `quant_run`/`investment_risk_run` tools were merged into this one; existing
+QUANT-REPORT.md/INVESTMENT-RISK.md documents remain valid for gate and listing. my-stock 연결은
 [투자 역할 실행 절차](my-stock-investment-workflow.md)를 따른다.
 
 All role run tools accept optional `model`. Role/project defaults and allowlists follow [backend/model routing](backend-model-routing.md). Explicit cli/model override defaults but never bypass allowlists.

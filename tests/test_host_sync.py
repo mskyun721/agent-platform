@@ -46,6 +46,44 @@ class HostSyncTest(unittest.TestCase):
         (repo / ".gemini/commands/handoff.toml").write_text("tampered")
         self.assertEqual(sync_hosts.sync_all(repo, check=True), [".gemini/commands/handoff.toml"])
 
+    def test_orphaned_generated_files_are_reported_and_removed_but_hand_written_files_stay(self):
+        import sync_hosts
+        import sync_claude_settings
+        repo = self.repo()
+        sync_hosts.sync_all(repo, check=False)
+        sync_claude_settings.prune_orphan_agents(repo)    # start from a clean copy of the live adapters
+        (repo / "standards/agents/qa.md").unlink()        # a removed role source
+        (repo / ".claude/commands/doctor.md").unlink()    # a removed command source
+        hand = {repo / ".github/agents/custom.agent.md": "---\nname: custom\n---\nhand-written\n",
+                repo / ".gemini/commands/mine.toml": 'description = "mine"\nprompt = "hand"\n',
+                repo / ".claude/agents/custom.md": "---\nname: custom\n---\nhand-written\n",
+                # Mentions the marker text but not as the generated header line: still hand-written.
+                repo / ".github/agents/notes.agent.md": "---\nname: notes\n---\nsee <!-- generated from standards/agents/gone.md; edit the source, then run scripts/sync_hosts.py -->\n"}
+        for path, text in hand.items():
+            path.write_text(text)
+        expected = [".gemini/commands/doctor.toml", ".github/agents/qa.agent.md"]
+        self.assertEqual(sync_hosts.sync_all(repo, check=True), expected)
+        self.assertEqual(sync_claude_settings.prune_orphan_agents(repo, check=True), ["qa.md"])
+        self.assertTrue(all((repo / rel).exists() for rel in expected))  # --check never deletes
+        self.assertEqual(sync_hosts.sync_all(repo, check=False), expected)
+        self.assertEqual(sync_claude_settings.prune_orphan_agents(repo, check=False), ["qa.md"])
+        self.assertFalse(any((repo / rel).exists() for rel in expected) or (repo / ".claude/agents/qa.md").exists())
+        self.assertTrue(all(path.read_text() == text for path, text in hand.items()))
+        self.assertEqual(sync_hosts.sync_all(repo, check=True), [])
+        self.assertEqual(sync_claude_settings.prune_orphan_agents(repo, check=True), [])
+
+    def test_cli_check_fails_on_an_orphan(self):
+        repo = self.repo()
+        script = [sys.executable, str(ROOT / "scripts/sync_claude_settings.py"), "--repo-root", str(repo)]
+        subprocess.run([*script, "--agents-only"], capture_output=True, timeout=30, check=True)
+        (repo / "standards/agents/cicd.md").unlink()
+        check = subprocess.run([*script, "--agents-only", "--check"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
+        self.assertIn("cicd.md", check.stdout)
+        subprocess.run([*script, "--agents-only"], capture_output=True, timeout=30, check=True)
+        self.assertFalse((repo / ".claude/agents/cicd.md").exists() or (repo / ".github/agents/cicd.agent.md").exists())
+        self.assertEqual(subprocess.run([*script, "--agents-only", "--check"], capture_output=True, timeout=30).returncode, 0)
+
     def test_mcp_env_values_are_never_copied(self):
         import sync_hosts
         repo = self.repo()

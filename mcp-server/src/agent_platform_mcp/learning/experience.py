@@ -235,39 +235,6 @@ def reject(root, entry_id, reason):
     return show(root, entry_id)
 
 
-def promote(platform_root, refs):
-    """Bundle approved lessons from >=2 projects into platform feedback for the improvement workflow."""
-    platform = _project(platform_root)
-    if platform != Path(config.ROOT).resolve():
-        raise ValueError("promotion is recorded against the platform root")
-    if not isinstance(refs, list) or not 2 <= len(refs) <= 20:
-        raise ValueError("promote 2..20 approved entries")
-    picked = []
-    for project_root, entry_id in refs:
-        project = _project(project_root)
-        role, path = _entry(project, entry_id)
-        meta, found, _, _ = _read(path)
-        if meta.get("status") != "approved":
-            raise ValueError(f"{entry_id} is not approved")
-        picked.append((project, role, " ".join(found.get("Lesson", "").split()), entry_id))
-    roles = {item[1] for item in picked}
-    if len(roles) != 1:
-        raise ValueError("promote one role at a time")
-    if len({item[0] for item in picked}) < 2:
-        raise ValueError("promotion requires approved entries from at least two projects")
-    role = roles.pop()
-    summary = f"Common {role} lesson candidate:\n" + "\n".join(f"- {lesson} ({entry_id})" for _, _, lesson, entry_id in picked)
-    if len(summary) > 2000:
-        raise ValueError("promoted lessons exceed the 2000-character feedback limit; promote fewer entries")
-    from agent_platform_mcp.learning import feedback
-    record = feedback.add(platform_root, "manual", None, "suggestion", summary)
-    target = f"standards/agents/{role}.md"
-    return {"role": role, "feedback_id": record["id"], "target": target,
-            "sources": [{"project_dir": str(p), "id": i} for p, _, _, i in picked],
-            "next": f"Write candidate.json for {target}, then: agent-platform-agent improvement propose "
-                    f"--root {platform} --feedback {record['id']} < candidate.json"}
-
-
 def recorded(project, role, feature):
     kind, name = _work(feature)
     directory = library(project, role)

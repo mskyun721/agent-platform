@@ -173,7 +173,7 @@ class AgentModelSyncTest(unittest.TestCase):
     def test_shipped_config_keeps_gate_roles_at_least_as_strong_as_backend(self) -> None:
         # 2026-10-22: a gate weaker than the producer confirms instead of catching, so planner,
         # reviewer, security and dba must never sit below backend. qa executes and diagnoses real
-        # tests, so it is above low. 2026-11-22: tiers replace claude_models; cicd mid, investment trio high.
+        # tests, so it is above low. 2026-11-22: tiers replace claude_models; cicd mid, investment trio high (merged into one investment role on 2026-12-07).
         from sync_claude_settings import claude_role_models
 
         rank = {"low": 0, "mid": 1, "high": 2}
@@ -182,10 +182,10 @@ class AgentModelSyncTest(unittest.TestCase):
         for gate in ("planner", "reviewer", "security", "dba"):
             self.assertGreaterEqual(rank[tiers[gate]], rank[tiers["backend"]], gate)
         self.assertGreaterEqual(rank[tiers["qa"]], rank["mid"])
-        self.assertGreaterEqual(rank[tiers["investment-risk"]], rank[tiers["investment"]])
-        self.assertEqual((tiers["cicd"], tiers["investment"], tiers["quant"]), ("mid", "high", "high"))
+        self.assertEqual((tiers["cicd"], tiers["investment"]), ("mid", "high"))
+        self.assertFalse({"quant", "investment-risk"} & set(tiers))  # merged into investment on 2026-12-07
         models = claude_role_models(cfg)
-        for role in ("orchestrator", "planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment", "quant", "investment-risk"):
+        for role in ("orchestrator", "planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment"):
             text = (ROOT / ".claude" / "agents" / f"{role}.md").read_text(encoding="utf-8")
             self.assertIn(f"model: {models[role]}\n", text, role)
             copilot = (ROOT / ".github" / "agents" / f"{role}.agent.md").read_text(encoding="utf-8")

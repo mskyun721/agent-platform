@@ -86,17 +86,12 @@ class ObservationTest(ObservationFixture, unittest.TestCase):
         with store.open() as db:
             self.assertEqual({run["outcome"] for run in db.runs()}, {"failed", "interrupted"})
 
-    def test_direct_lifecycle_review_retry_and_role_counters(self):
+    def test_direct_lifecycle_and_removed_review_write_tools(self):
         started = server.run_start("sample-task", "reviewer", "claude", root="test-project")
-        identity = str(uuid4())
-        arguments = dict(task_id="sample-task", role="reviewer", decision="rejected", artifact="docs/features/sample-task/REVIEW.md",
-                         code_fingerprint="a" * 64, reviewer_id="owning-reviewer", decision_id=identity,
-                         root="test-project", run_id=started["run_id"])
-        first = server.review_result_record(**arguments)
-        second = server.review_result_record(**arguments)
-        self.assertEqual(first["attempt"], second["attempt"])
-        self.assertFalse(second["inserted"])
-        self.assertEqual(server.review_cycle_status("sample-task", "test-project")["reviewer"]["consecutive_rejections"], 1)
+        for name in ("review_result_record", "review_cycle_status"):
+            self.assertFalse(hasattr(server, name))
+        self.assertFalse(hasattr(observation, "review_result_record"))
+        self.assertFalse(hasattr(store.Store, "review_status"))
         self.assertTrue(server.run_end(started["run_id"], "completed")["observability"]["stored"])
         self.assertEqual(len(server.runs_list("test-project")["runs"]), 1)
 
@@ -110,14 +105,3 @@ class ObservationTest(ObservationFixture, unittest.TestCase):
             self.assertEqual(payload["status"], "not_run")
             self.assertNotIn("stdout", payload)
 
-    def test_repeated_rejection_preserves_waiting_after_cli_completion(self):
-        run = observation.run_start("sample-task", "reviewer", "codex", root="test-project")["run_id"]
-        for _ in range(3):
-            result = observation.review_result_record("sample-task", "reviewer", "rejected",
-                "docs/features/sample-task/REVIEW.md", "a" * 64, "fixture-owner", str(uuid4()), "test-project", run)
-        self.assertTrue(result["intervention_recommended"])
-        observation.run_end(run, "completed")
-        with store.open() as db:
-            recorded = db.run(run)
-            self.assertEqual(recorded["outcome"], "completed")
-            self.assertEqual(recorded["state"], "waiting")

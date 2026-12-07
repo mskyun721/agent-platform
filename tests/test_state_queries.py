@@ -69,6 +69,37 @@ class StateQueryTest(unittest.TestCase):
             self.assertEqual(state_queries.import_file(str(export))["imported_events"], 0)
             self.assertEqual(state_queries.usage_summary()["cost"]["estimated"], "0.00012")
 
+    def test_legacy_action_rows_are_exported_pinned_and_skipped_on_import(self):
+        # The external-action feature was removed; its table and existing rows stay readable.
+        event = self.add_run(end=True)
+        row = {"action_id": str(uuid4()), "run_id": event.run_id, "kind": "pr", "idempotency_key": "legacy",
+               "status": "planned", "ts": "2026-09-14T00:00:00+00:00", "target_json": "{}", "confirmed_by": None, "ref": None}
+        with store.open() as db, db.connection:
+            db.connection.execute("INSERT INTO actions VALUES(?,?,?,?,?,?,?,?,?)", tuple(row.values()))
+        snapshot = state_queries.export_snapshot()
+        self.assertEqual(snapshot["schema"], 5)
+        self.assertEqual(snapshot["actions"], [row])
+        self.assertEqual(state_queries.prune("2099-01-01T00:00:00Z")["removed_runs"], 0)
+        with patch.dict(os.environ, {"AGENT_PLATFORM_STATE_DB": str(self.root / "restored.db")}):
+            result = state_queries.import_snapshot(snapshot)
+            self.assertEqual(result["skipped_legacy"], {"actions": 1})
+            with store.open() as db:
+                self.assertEqual(db.connection.execute("SELECT count(*) FROM actions").fetchone()[0], 0)
+
+    def test_legacy_evidence_rows_are_exported_pinned_and_skipped_on_import(self):
+        # The evidence gate was removed; its table and existing rows stay readable.
+        event = self.add_run(end=True)
+        row = {"id": str(uuid4()), "project_id": None, "task_id": "sample-task", "workspace": "/w", "ac_id": "AC-1",
+               "verify_run_id": event.run_id, "profile_id": "fixture", "status": "passed", "code_fingerprint": "a" * 64,
+               "criteria_hash": "b" * 64, "ts": "2026-09-14T00:00:00+00:00", "profile_hash": None}
+        with store.open() as db, db.connection:
+            db.connection.execute("INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", tuple(row.values()))
+        snapshot = state_queries.export_snapshot()
+        self.assertEqual(snapshot["evidence"], [row])
+        self.assertEqual(state_queries.prune("2099-01-01T00:00:00Z")["removed_runs"], 0)
+        with patch.dict(os.environ, {"AGENT_PLATFORM_STATE_DB": str(self.root / "restored.db")}):
+            self.assertEqual(state_queries.import_snapshot(snapshot)["skipped_legacy"], {"evidence": 1})
+
     def test_prune_preserves_active_and_review_referenced_runs(self):
         self.add_run(end=True)
         active = self.add_run()
@@ -80,7 +111,7 @@ class StateQueryTest(unittest.TestCase):
         self.assertEqual(result["removed_runs"], 1)
         with store.open() as db:
             self.assertEqual({row["run_id"] for row in db.runs()}, {active.run_id, pinned.run_id})
-            self.assertEqual(db.review_status("project-one", "sample-task")["reviewer"]["consecutive_rejections"], 1)
+            self.assertEqual(db.connection.execute("SELECT count(*) FROM review_results").fetchone()[0], 1)
 
     def test_invalid_rates_missing_semantics_and_unknown_snapshot_fields(self):
         for invalid in ("-1", "NaN", "Infinity", True):

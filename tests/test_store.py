@@ -57,7 +57,7 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.record_usage(self.start.run_id, replace(usage, input_tokens=12))
 
-    def test_role_specific_rejections_and_duplicate_decisions(self):
+    def test_review_rows_deduplicate_and_reject_conflicts(self):
         cycle = str(uuid4())
         def decision(role, attempt, status, fingerprint="a" * 64):
             return events.ReviewResult(str(uuid4()), cycle, str(uuid4()), "human", role, attempt, status,
@@ -72,11 +72,9 @@ class StoreTest(unittest.TestCase):
         for result in (decision("reviewer", 2, "rejected"), decision("reviewer", 3, "rejected", "b" * 64),
                        decision("security", 1, "rejected")):
             self.db.record_review(result, "project-one", "sample-task")
-        self.assertTrue(self.db.review_status("project-one", "sample-task")["reviewer"]["intervention_recommended"])
         self.db.record_review(decision("reviewer", 4, "approved"), "project-one", "sample-task")
-        status = self.db.review_status("project-one", "sample-task")
-        self.assertEqual(status["reviewer"]["consecutive_rejections"], 0)
-        self.assertEqual(status["security"]["consecutive_rejections"], 1)
+        rows = self.db.connection.execute("SELECT role, count(*) FROM review_results GROUP BY role ORDER BY role").fetchall()
+        self.assertEqual([tuple(row) for row in rows], [("reviewer", 4), ("security", 1)])
 
     def test_raw_payload_and_known_secret_rejected(self):
         for payload in ({"stdout": "private source"}, {"workspace": "api_key=example-value"}):

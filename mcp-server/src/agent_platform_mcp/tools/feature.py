@@ -20,6 +20,7 @@ from agent_platform_mcp.config import (
     LIGHT_TRACK_PREFIXES,
     TEMPLATES_DIR,
     VALID_AGENTS,
+    LEGACY_DOCUMENT_AGENTS,
     VALID_STATUSES,
     VALID_CONTRACTS,
     VALID_RISK,
@@ -212,7 +213,7 @@ def _validate_file(path: Path, expected_feature: str, project: Path) -> dict[str
         if field not in fm or not fm[field]:
             errors.append(f"field '{field}' missing")
 
-    if (agent := fm.get("agent")) and str(agent) not in VALID_AGENTS:
+    if (agent := fm.get("agent")) and str(agent) not in VALID_AGENTS | LEGACY_DOCUMENT_AGENTS:
         errors.append(f"invalid agent '{agent}'")
     if (status := fm.get("status")) and str(status) not in VALID_STATUSES:
         errors.append(f"invalid status '{status}'")
@@ -368,7 +369,6 @@ def gate_check(
     name: str, agent: str | None = None, verify: bool = False,
     root: str | Path | None = None, verify_profile: str | None = None,
     risk_base: str | None = None,
-    evidence: bool = False,
 ) -> dict[str, Any]:
     """Validate all artifacts in a feature.
 
@@ -492,24 +492,9 @@ def gate_check(
     from agent_platform_mcp.tools import usage_report
     result["usage"] = usage_report.gate_usage(context, name, track)  # advisory; `passed` is unchanged (BR-6)
     settings = agent_config()
-    enforced = settings.get("gate", {}).get("evidence_enforced", False) is True
-    requested = evidence or enforced
     if verify:
-        verification.run(result, project, selected_profile, settings, _gate_verify_command(), collect_evidence=requested)
+        verification.run(result, project, selected_profile, settings, _gate_verify_command())
         if settings.get("gate", {}).get("policy_enforced", False) is True and (
                 result.get("policy_status") != "unchanged" or result.get("policy", {}).get("approval_provenance") != "complete"):
-            result["passed"] = False
-    if requested:
-        from agent_platform_mcp.tools import evidence as evidence_tools
-        try:
-            report = evidence_tools.assess(result, project, target)
-            if result.get("evidence_error"):
-                report["status"] = "evidence_unavailable"
-        except Exception as exc:
-            report = {"status": "evidence_unavailable", "error": type(exc).__name__}
-        report["mode"] = "enforced" if enforced else "report"
-        result["evidence"] = report
-        result["evidence_status"] = report["status"]
-        if enforced and report["status"] != "complete":
             result["passed"] = False
     return result

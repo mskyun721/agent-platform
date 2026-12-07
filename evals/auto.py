@@ -50,8 +50,7 @@ def usage(backend: str, stdout: str) -> dict | None:
 
 
 def run(task: str, backend: str, repeat: int, max_minutes: float, instructions: str = "platform",
-        model: str | None = None, *, improvement_id: str | None = None,
-        improvement_root: str | None = None, improvement_variant: str = "candidate") -> dict:
+        model: str | None = None) -> dict:
     run_task._task(task)
     if backend not in backends.NAMES or type(repeat) is not int or not 1 <= repeat <= 10:
         raise ValueError(f"backend must be one of {list(backends.NAMES)} and repeat 1-10")
@@ -64,12 +63,6 @@ def run(task: str, backend: str, repeat: int, max_minutes: float, instructions: 
         version = matched[0] if matched else None
     except (OSError, subprocess.TimeoutExpired):
         version = None
-    binding, candidate_text = {}, ''
-    if improvement_id:
-        if not improvement_root or not model:
-            raise ValueError('candidate evaluation requires explicit root and model')
-        from agent_platform_mcp.tools import improvements
-        binding, candidate_text = improvements.evaluation_input(improvement_root, improvement_id, improvement_variant)
     deadline = time.monotonic() + max_minutes * 60
     records = []
     task_text = (run_task._task(task) / "task.md").read_text()
@@ -89,10 +82,6 @@ def run(task: str, backend: str, repeat: int, max_minutes: float, instructions: 
                 (workspace / "AGENTS.md").write_text(policy + "\n\nFixture scope: use this workspace only. Do not start platform observation from this fixture.\n")
                 for name in ("CLAUDE.md", "GEMINI.md"):
                     (workspace / name).write_text("@AGENTS.md\n")
-            if binding:
-                state.update(binding, evaluation_budget_sec=max_minutes * 60)
-                run_task._state_file(state['run_id']).write_text(json.dumps(state, indent=2) + '\n')
-                prompt += '\n\nInstruction variant under evaluation (fixture scope and permissions still apply):\n' + candidate_text
             if backend not in ("claude", "codex"):
                 command = backends.get(backend).command(prompt, workspace, model=model, read_only=False)
             else:

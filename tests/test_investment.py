@@ -14,13 +14,13 @@ from agent_platform_mcp import cli, config, events, frontmatter
 from agent_platform_mcp.tools import feature, runner
 
 
-class InvestmentTest(unittest.TestCase):
+class InvestmentFixture(unittest.TestCase):
     role = "investment"
     module = "investment"
     filename = "INVESTMENT-REPORT.md"
     title = "INVESTMENT REPORT"
-    sections = ("Summary", "Evidence", "Thesis and Counterevidence", "Risks and Validation",
-                "Development Handoff", "Skill Usage")
+    sections = ("Summary", "Evidence, Thesis and Counterevidence", "Strategy and Statistics",
+                "Risk: Exposure, Scenarios, Controls", "Counter-review", "Development Handoff", "Skill Usage")
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -41,6 +41,8 @@ class InvestmentTest(unittest.TestCase):
         return f"# {self.title}: research/sample\n\n" + "".join(
             f"## {i}. {section}\nINSUFFICIENT; not run.\n" for i, section in enumerate(self.sections, 1))
 
+
+class InvestmentTest(InvestmentFixture):
     def test_cli_accepts_investment_and_dry_run_is_read_only(self):
         self.assertIn(self.role, cli.VALID_RUN_AGENTS)
         with patch.object(cli, "_print_result") as output, patch.object(runner, "run_cli") as execute:
@@ -100,19 +102,95 @@ class InvestmentTest(unittest.TestCase):
         self.assertEqual(outside.read_text(), "unchanged")
 
 
-class QuantTest(InvestmentTest):
-    role = "quant"
-    module = "quant"
-    filename = "QUANT-REPORT.md"
-    title = "QUANT REPORT"
-    sections = ("Summary", "Strategy Specification", "Data and Methodology",
-                "Results and Robustness", "Development Handoff", "Skill Usage")
+class InvestmentPartsTest(InvestmentFixture):
+    """One investment role: requested parts, the counter-review run and legacy merged-role reports."""
 
+    def read(self):
+        return (self.directory / self.filename).read_text()
 
-class InvestmentRiskTest(InvestmentTest):
-    role = "investment-risk"
-    module = "investment_risk"
-    filename = "INVESTMENT-RISK.md"
-    title = "INVESTMENT RISK"
-    sections = ("Summary", "Exposure and Limits", "Scenarios and Counterevidence",
-                "Controls and Gaps", "Development Handoff", "Skill Usage")
+    def section(self, text, heading):
+        body = text.split(f"## {heading}\n", 1)[1]
+        return body.split("\n## ", 1)[0].strip()
+
+    def author(self, counter="author wrote a counter-review"):
+        report = self.report().replace("## 5. Counter-review\nINSUFFICIENT; not run.", "## 5. Counter-review\n" + counter)
+        with patch.object(runner, "run_cli", return_value=subprocess.CompletedProcess([], 0, report, "")):
+            return self.run_report()
+
+    def challenge(self, stdout, cli="claude"):
+        module = importlib.import_module("agent_platform_mcp.tools.investment")
+        with patch.object(runner, "run_cli", return_value=subprocess.CompletedProcess([], 0, stdout, "")) as execute:
+            result = module.run("research/sample", requirements="반대 검토", as_of="2026-09-23", cli=cli,
+                                root=self.root, parts=["challenge"])
+        return result, execute
+
+    def test_requested_parts_reach_the_prompt_and_the_author_cannot_fill_counter_review(self):
+        result = self.run_report(dry_run=True, parts=["risk"])
+        self.assertEqual(result["parts"], ["risk"])
+        prompt = result["command"][-1]
+        self.assertIn("요청 관점: risk", prompt)
+        self.assertIn("## 2. Evidence, Thesis and Counterevidence, ## 3. Strategy and Statistics", prompt)
+        self.author()
+        self.assertEqual(self.section(self.read(), "5. Counter-review"), "not_reviewed")
+        self.assertTrue(feature.gate_check("research/sample", root=self.root, agent=self.role)["passed"])
+
+    def test_invalid_parts_fail_before_execution(self):
+        module = importlib.import_module("agent_platform_mcp.tools.investment")
+        for parts in (["challenge", "thesis"], ["quant"], [], "risk"):
+            with self.subTest(parts=parts), patch.object(runner, "run_cli") as execute, self.assertRaises(ValueError):
+                module.run("research/sample", requirements="r", as_of="2026-09-23", root=self.root, parts=parts)
+            execute.assert_not_called()
+        with patch.object(cli, "_print_result"), self.assertRaises(SystemExit):
+            cli.main(["run", "investment", "research/sample", "--parts", "quant"])
+
+    def test_challenge_fills_only_counter_review_and_resets_approval(self):
+        with self.assertRaises(FileNotFoundError):
+            self.challenge("unused")
+        self.author()
+        text = self.read().replace("status: draft", "status: approved")
+        (self.directory / self.filename).write_text(text)
+        (self.directory / "NOTES.md").write_text("---\nagent: investment\nfeature: research/sample\nstatus: draft\n"
+                                                 "created: 2026-09-23\nupdated: 2026-09-23\n---\n# private author notes\n")
+        review = "# INVESTMENT COUNTER-REVIEW: research/sample\n## 5. Counter-review\ndispute: source S1 postdates as_of.\n"
+        result, execute = self.challenge(review)
+        prompt = execute.call_args.args[1][-1]
+        self.assertIn(str(self.directory / self.filename), prompt)
+        self.assertNotIn("NOTES.md", prompt)
+        self.assertNotIn("private author notes", prompt)
+        updated = self.read()
+        self.assertEqual(self.section(updated, "5. Counter-review"), "dispute: source S1 postdates as_of.")
+        for heading in ("2. Evidence, Thesis and Counterevidence", "6. Development Handoff"):
+            self.assertEqual(self.section(updated, heading), self.section(text, heading))
+        meta = frontmatter.read(self.directory / self.filename)
+        self.assertEqual((meta["status"], meta["counter_review_backend"], meta["ai_backend"]), ("draft", "claude", "codex"))
+        self.assertEqual(result["warnings"], [])
+        _, _ = self.challenge(review.replace("S1", "S2"), cli="codex")
+        self.assertIn("S2", self.read())
+
+    def test_same_backend_warns_and_invalid_challenge_leaves_report_unchanged(self):
+        self.author()
+        before = self.read()
+        result, _ = self.challenge("free text without the section", cli="claude")
+        self.assertTrue(result["artifact_invalid"])
+        self.assertEqual(self.read(), before)
+        result, _ = self.challenge("# INVESTMENT COUNTER-REVIEW: research/sample\n## 5. Counter-review\nagree.\n", cli="codex")
+        self.assertIn("author's backend", result["warnings"][0])
+
+    def test_merged_roles_are_gone_but_their_reports_stay_valid(self):
+        from agent_platform_mcp import server
+        for role in ("quant", "investment-risk"):
+            self.assertNotIn(role, cli.VALID_RUN_AGENTS)
+            self.assertNotIn(role, config.VALID_AGENTS)
+            self.assertIn(role, events.ROLES)  # past runs still read
+            self.assertFalse((ROOT / f"standards/agents/{role}.md").exists())
+        self.assertFalse(hasattr(server, "quant_run") or hasattr(server, "investment_risk_run"))
+        for name, agent in (("QUANT-REPORT.md", "quant"), ("INVESTMENT-RISK.md", "investment-risk")):
+            (self.directory / name).write_text(f"---\nagent: {agent}\nfeature: research/sample\nstatus: approved\n"
+                                               f"created: 2026-09-20\nupdated: 2026-09-20\nas_of: 2026-09-20\n---\n\n# legacy\n")
+        gate = feature.gate_check("research/sample", root=self.root)
+        legacy = {item["file"]: item for item in gate["files"] if item["file"] in ("QUANT-REPORT.md", "INVESTMENT-RISK.md")}
+        self.assertEqual(set(legacy), {"QUANT-REPORT.md", "INVESTMENT-RISK.md"})
+        self.assertTrue(all(not item["errors"] for item in legacy.values()), legacy)
+        self.assertTrue(gate["passed"], gate)
+        listed = feature.list_artifacts("research/sample", root=self.root)
+        self.assertEqual({item["agent"] for item in listed["artifacts"] if item["file"] in legacy}, {"quant", "investment-risk"})

@@ -14,7 +14,6 @@ def validate(
     root: str | Path | None = None, verify: bool | None = None,
     verify_profile: str | None = None, purpose: str | None = None,
     risk_base: str | None = None,
-    evidence: bool = False,
 ) -> dict[str, Any]:
     """Validate plan review, completion, or rework without promoting artifacts."""
     for label, agent in (("from_agent", from_agent), ("to_agent", to_agent)):
@@ -36,7 +35,7 @@ def validate(
         verify = purpose == "implementation_complete" and to_agent in {"reviewer", "security", "qa", "cicd"}
     result = gate_check(
         feature, agent=to_agent if purpose == "implementation_complete" else None,
-        root=root, verify=verify, verify_profile=verify_profile, risk_base=risk_base, evidence=evidence,
+        root=root, verify=verify, verify_profile=verify_profile, risk_base=risk_base,
     )
 
     required_by_source = (AGENT_OUTPUTS if purpose == "rework" else
@@ -61,9 +60,8 @@ def validate(
     passed = result["passed"] and not source_errors
     from agent_platform_mcp.config import agent_config
     policy_ready = result["policy_status"] == "unchanged" and result.get("policy", {}).get("approval_provenance") == "complete"
-    evidence_ready = result.get("evidence", {}).get("status", "complete") == "complete"
     completion = purpose == "implementation_complete"
-    handoff_allowed = passed and (not completion or (policy_ready and evidence_ready))
+    handoff_allowed = passed and (not completion or policy_ready)
     if completion and agent_config().get("gate", {}).get("policy_enforced", False) is True and not policy_ready:
         passed = False
     output = {
@@ -76,9 +74,7 @@ def validate(
         "purpose": purpose,
         "passed": passed,
         "handoff_allowed": handoff_allowed,
-        "reasons": [] if handoff_allowed else ["verification evidence or policy review is required for completion"],
-        "evidence": result.get("evidence"),
-        "approved_fingerprint": result.get("evidence", {}).get("code_fingerprint") if purpose == "implementation_complete" and passed else None,
+        "reasons": [] if handoff_allowed else ["verification or policy review is required for completion"],
         "artifact_status": "passed" if result["artifact_status"] == "passed" and not source_errors else "failed",
         "verification_status": result["verification_status"],
         "policy_status": result["policy_status"],

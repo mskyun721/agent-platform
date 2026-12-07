@@ -101,39 +101,6 @@ class ExperienceReviewTest(ObservationFixture, unittest.TestCase):
                 self.x.show("test-project", bad)
 
 
-class ExperiencePromoteTest(ObservationFixture, unittest.TestCase):
-    def test_promote_requires_two_projects_and_creates_feedback(self):
-        from unittest.mock import patch
-        from agent_platform_mcp import config
-        from agent_platform_mcp.learning import experience as x
-        from agent_platform_mcp.tools import projects, feature
-        import os
-        import tempfile
-        holder = tempfile.TemporaryDirectory()  # beside, not inside, the platform root patched below
-        self.addCleanup(holder.cleanup)
-        other = Path(holder.name).resolve() / "other"
-        other.mkdir()
-        os.environ["AGENT_PLATFORM_ALLOWED_PROJECT_ROOTS"] += os.pathsep + str(other.parent)
-        projects.register(str(other), "other-project")
-        feature.scaffold("sample-task", root="other-project")
-        a = x.add("test-project", "backend", "sample-task", payload(lesson="Shared lesson A."))
-        b = x.add("other-project", "backend", "sample-task", payload(lesson="Shared lesson B."))
-        x.approve("test-project", a["id"])
-        with patch.object(config, "ROOT", self.root):
-            with self.assertRaises(ValueError):
-                x.promote("test-project", [("test-project", a["id"]), ("other-project", b["id"])])
-            x.approve("other-project", b["id"])
-            with self.assertRaises(ValueError):
-                x.promote("test-project", [("test-project", a["id"])])
-            result = x.promote("test-project", [("test-project", a["id"]), ("other-project", b["id"])])
-        self.assertEqual(result["role"], "backend")
-        self.assertEqual(result["target"], "standards/agents/backend.md")
-        from agent_platform_mcp.learning import feedback
-        summary = feedback.show("test-project", result["feedback_id"])["summary"]
-        self.assertIn("Shared lesson A.", summary)
-        self.assertIn("Shared lesson B.", summary)
-
-
 class ExperienceHandoffTest(ObservationFixture, unittest.TestCase):
     def test_recorded_and_handoff_warning(self):
         from agent_platform_mcp.learning import experience as x

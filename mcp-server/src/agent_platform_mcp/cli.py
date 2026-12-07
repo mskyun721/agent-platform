@@ -11,12 +11,10 @@ from agent_platform_mcp.tools import audit, backend, feature, handoff, plan, pro
 from agent_platform_mcp.tools import observation, state_queries, store
 from agent_platform_mcp.backends import NAMES
 from agent_platform_mcp.tools import recovery
-from agent_platform_mcp.tools import continuation
-from agent_platform_mcp.tools import actions as external_actions, git_remote
-from agent_platform_mcp.tools import profile_review, graph, investment, quant, investment_risk
+from agent_platform_mcp.tools import profile_review, graph, investment
 from agent_platform_mcp.tools import spec as spec_tools
 
-VALID_RUN_AGENTS = {"planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment", "quant", "investment-risk"}
+VALID_RUN_AGENTS = {"planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment"}
 VALID_AI = {"auto", *NAMES}
 SPEC_SKIPPED_EXIT = 3  # publish --spec/--spec-index: skipped with a reason, nothing sent (Review 4b L-4)
 
@@ -30,12 +28,13 @@ def _run_agent(args: argparse.Namespace) -> dict[str, Any]:
     if ai not in VALID_AI:
         raise ValueError(f"--ai must be one of {sorted(VALID_AI)}")
 
-    if args.agent in {"investment", "quant", "investment-risk"}:
+    if args.agent == "investment":
         if not args.requirements or not args.as_of:
             raise ValueError(f"--requirements and --as-of are required for {args.agent}")
-        module = {"investment": investment, "quant": quant, "investment-risk": investment_risk}[args.agent]
-        return module.run(args.feature, requirements=args.requirements, as_of=args.as_of,
-                              cli=ai, model=args.model, dry_run=args.dry_run, timeout_sec=args.timeout_sec, root=args.root)
+        return investment.run(args.feature, requirements=args.requirements, as_of=args.as_of, cli=ai, model=args.model,
+                              dry_run=args.dry_run, timeout_sec=args.timeout_sec, root=args.root, parts=args.parts)
+    if args.parts:
+        raise ValueError("--parts applies only to investment")
 
     if args.agent == "planner":
         if not args.requirements:
@@ -134,38 +133,9 @@ def build_parser() -> argparse.ArgumentParser:
     for action in ('start', 'stop', 'status'):
         otel_actions.add_parser(action)
     otel_actions.add_parser('summary').add_argument('--since')
-    feedback = subparsers.add_parser('feedback', help='Explicit project-scoped feedback')
-    feedback_actions = feedback.add_subparsers(dest='feedback_action', required=True)
-    for action in ('add', 'list', 'show', 'purge'):
-        command = feedback_actions.add_parser(action)
-        command.add_argument('--root', required=True)
-        if action == 'add':
-            command.add_argument('--source-kind', choices=['manual','platform_run','native_turn'], required=True)
-            command.add_argument('--source-id')
-            command.add_argument('--kind', choices=['correction','failure','suggestion'], required=True)
-        elif action == 'show':
-            command.add_argument('feedback_id')
-    improvement = subparsers.add_parser('improvement', help='Reviewed, evaluation-bound instruction improvements')
-    improvement_actions = improvement.add_subparsers(dest='improvement_action', required=True)
-    for action in ('propose', 'list', 'show', 'evaluate', 'review', 'apply', 'revert'):
-        command = improvement_actions.add_parser(action)
-        command.add_argument('--root', required=True)
-        if action == 'propose':
-            command.add_argument('--feedback', required=True)
-        elif action != 'list':
-            command.add_argument('candidate_id')
-        if action == 'evaluate':
-            command.add_argument('--baseline', nargs='+', required=True)
-            command.add_argument('--candidate', nargs='+', required=True)
-            command.add_argument('--hosts', nargs='+', choices=list(NAMES), help='hosts that must each have >=3 trials (default: claude codex)')
-        if action == 'review':
-            command.add_argument('--decision', choices=['approved','rejected'], required=True)
-            command.add_argument('--reviewer', required=True)
-        if action in ('apply','revert'):
-            command.add_argument('--dry-run', action='store_true')
     experience_parser = subparsers.add_parser('experience', help='Evidence-backed role lessons (draft until approved)')
     experience_actions = experience_parser.add_subparsers(dest='experience_action', required=True)
-    for action in ('add', 'list', 'show', 'approve', 'reject', 'promote'):
+    for action in ('add', 'list', 'show', 'approve', 'reject'):
         command = experience_actions.add_parser(action)
         command.add_argument('--root', required=True)
         if action == 'add':
@@ -174,8 +144,6 @@ def build_parser() -> argparse.ArgumentParser:
         elif action == 'list':
             command.add_argument('--role')
             command.add_argument('--status', choices=['draft', 'approved', 'rejected'])
-        elif action == 'promote':
-            command.add_argument('--entry', nargs='+', required=True, help='PROJECT_ROOT::ROLE/ENTRY')
         else:
             command.add_argument('entry_id')
         if action == 'reject':
@@ -202,18 +170,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     state = subparsers.add_parser("state", help="Local observation lifecycle and queries")
     state_actions = state.add_subparsers(dest="state_action", required=True)
-    action_list = state_actions.add_parser("actions")
-    action_list.add_argument("--run-id")
-    action_plan = state_actions.add_parser("action-plan")
-    action_plan.add_argument("run_id")
-    action_plan.add_argument("kind", choices=sorted(external_actions.KINDS))
-    action_plan.add_argument("key")
-    action_plan.add_argument("--target-json", required=True)
-    action_confirm = state_actions.add_parser("action-confirm")
-    action_confirm.add_argument("action_id")
-    action_confirm.add_argument("--confirmed-by", required=True)
-    for action in ("action-execute", "action-reconcile"):
-        state_actions.add_parser(action).add_argument("action_id")
     start = state_actions.add_parser("start")
     start.add_argument("task_id")
     start.add_argument("--role", required=True)
@@ -232,9 +188,6 @@ def build_parser() -> argparse.ArgumentParser:
         checkpoint.add_argument("--" + name, action="append", default=[])
     resume = state_actions.add_parser("resume")
     resume.add_argument("run_id")
-    continued = state_actions.add_parser("continue")
-    continued.add_argument("run_id")
-    continued.add_argument("--pid", required=True, type=int)
     pulse = state_actions.add_parser("heartbeat")
     pulse.add_argument("run_id")
     pulse.add_argument("--pid", required=True, type=int)
@@ -245,16 +198,6 @@ def build_parser() -> argparse.ArgumentParser:
     runs = state_actions.add_parser("runs")
     runs.add_argument("--project-id")
     runs.add_argument("--since")
-    status = state_actions.add_parser("review-status")
-    status.add_argument("task_id")
-    status.add_argument("--project-id", required=True)
-    status.add_argument("--threshold", type=int, default=3)
-    decision = state_actions.add_parser("review-record")
-    decision.add_argument("task_id")
-    for name in ("role", "decision", "artifact", "code-fingerprint", "reviewer-id", "decision-id"):
-        decision.add_argument("--" + name, required=True)
-    decision.add_argument("--root")
-    decision.add_argument("--run-id")
     usage = state_actions.add_parser("usage")
     usage.add_argument("--project-id")
     usage.add_argument("--since")
@@ -336,7 +279,6 @@ def build_parser() -> argparse.ArgumentParser:
     gate_check.add_argument("--verify", action="store_true")
     gate_check.add_argument("--verify-profile")
     gate_check.add_argument("--risk-base", help="Compare committed changes from the merge base, plus pending changes")
-    gate_check.add_argument("--evidence", action="store_true")
 
     listing = subparsers.add_parser("list-artifacts", help="List feature artifacts")
     listing.add_argument("feature")
@@ -350,7 +292,6 @@ def build_parser() -> argparse.ArgumentParser:
     transfer.add_argument("--verify", action=argparse.BooleanOptionalAction, default=None)
     transfer.add_argument("--verify-profile")
     transfer.add_argument("--risk-base")
-    transfer.add_argument("--evidence", action="store_true")
 
     run_parser = subparsers.add_parser("run", help="Run a role with Claude Code or Codex")
     run_parser.add_argument("agent", choices=sorted(VALID_RUN_AGENTS))
@@ -359,6 +300,8 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--ai", choices=sorted(VALID_AI), default="auto")
     run_parser.add_argument("--requirements")
     run_parser.add_argument("--as-of", help="Investment research cutoff date (YYYY-MM-DD)")
+    run_parser.add_argument("--parts", nargs="+", choices=["thesis", "strategy", "risk", "challenge"],
+                            help="Investment review parts (default thesis strategy risk); challenge alone = counter-review")
     run_parser.add_argument("--action", default="all")
     run_parser.add_argument("--scope", default="all")
     run_parser.add_argument("--focus", default="all")
@@ -378,29 +321,6 @@ def main(argv: list[str] | None = None) -> int:
             from agent_platform_mcp.tools import routing
             _print_result(routing.resolve(args.role, projects.resolve(args.root), args.ai, args.model))
             return 0
-        if args.command == 'improvement':
-            from agent_platform_mcp.tools import improvements
-            action = args.improvement_action
-            if action == 'propose':
-                raw = sys.stdin.read(400001)
-                if len(raw) > 400000:
-                    raise ValueError('candidate JSON too large')
-                body = json.loads(raw)
-                if not isinstance(body, dict) or set(body) != {'trigger','action','target','replacement'}:
-                    raise ValueError('provide trigger, action, target and replacement JSON fields')
-                result = improvements.propose(args.root,args.feedback,**body)
-            elif action == 'list':
-                result = improvements.list_candidates(args.root)
-            elif action == 'evaluate':
-                result = improvements.evaluate(args.root,args.candidate_id,args.baseline,args.candidate,args.hosts)
-            elif action == 'review':
-                result = improvements.review(args.root,args.candidate_id,args.decision,args.reviewer)
-            elif action in ('apply','revert'):
-                result = getattr(improvements,action)(args.root,args.candidate_id,args.dry_run)
-            else:
-                result = improvements.show(args.root,args.candidate_id)
-            _print_result(result)
-            return 1 if action == 'evaluate' and not result['evaluation']['passed'] else 0
         if args.command == 'doctor':
             from agent_platform_mcp.tools import doctor
             _print_result(doctor.diagnose(args.root))
@@ -421,31 +341,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = experience.list_entries(args.root, args.role, args.status)
             elif action == 'reject':
                 result = experience.reject(args.root, args.entry_id, args.reason)
-            elif action == 'promote':
-                pairs = [item.split('::', 1) for item in args.entry]
-                if any(len(pair) != 2 for pair in pairs):
-                    raise ValueError('--entry requires PROJECT_ROOT::ROLE/ENTRY')
-                result = experience.promote(args.root, [tuple(pair) for pair in pairs])
             else:
                 result = getattr(experience, action)(args.root, args.entry_id)
-            _print_result(result)
-            return 0
-        if args.command == 'feedback':
-            from agent_platform_mcp.tools import learning
-            if args.feedback_action == 'add':
-                raw = sys.stdin.read(16001)
-                if len(raw) > 16000:
-                    raise ValueError('feedback JSON exceeds 16000 characters')
-                body = json.loads(raw)
-                if not isinstance(body, dict) or set(body) != {'summary'}:
-                    raise ValueError('provide a JSON object with only summary')
-                result = learning.add(args.root, args.source_kind, args.source_id, args.kind, body['summary'])
-            elif args.feedback_action == 'show':
-                result = learning.show(args.root, args.feedback_id)
-            elif args.feedback_action == 'purge':
-                result = learning.purge(args.root)
-            else:
-                result = learning.list_feedback(args.root)
             _print_result(result)
             return 0
         if args.command == 'observe':
@@ -486,24 +383,11 @@ def main(argv: list[str] | None = None) -> int:
             _print_result(profile_review.approve(args.profile_id, args.reviewer))
             return 0
         if args.command == "state":
-            if args.state_action == "actions":
-                result = {"actions": external_actions.list_actions(args.run_id)}
-            elif args.state_action == "action-plan":
-                target = git_remote.GitRemote().prepare(args.run_id, args.kind, json.loads(args.target_json))
-                result = external_actions.plan(args.run_id, args.kind, args.key, target)
-            elif args.state_action == "action-confirm":
-                result = external_actions.confirm(args.action_id, args.confirmed_by)
-            elif args.state_action == "action-execute":
-                result = external_actions.execute(args.action_id, git_remote.GitRemote())
-            elif args.state_action == "action-reconcile":
-                result = external_actions.reconcile(args.action_id, git_remote.GitRemote())
-            elif args.state_action == "checkpoint":
+            if args.state_action == "checkpoint":
                 result = recovery.checkpoint(args.run_id, args.phase, args.next_action, args.decisions,
                                              args.unresolved, args.verification, args.artifacts)
             elif args.state_action == "resume":
                 result = recovery.resume(args.run_id)
-            elif args.state_action == "continue":
-                result = continuation.claim(args.run_id, args.pid)
             elif args.state_action == "heartbeat":
                 result = recovery.heartbeat(args.run_id, args.pid)
             elif args.state_action == "transition":
@@ -522,13 +406,9 @@ def main(argv: list[str] | None = None) -> int:
                 result = observation.run_start(args.task_id, args.role, args.backend, args.model, args.root)
             elif args.state_action == "end":
                 result = observation.run_end(args.run_id, args.outcome)
-            elif args.state_action == "review-record":
-                result = observation.review_result_record(args.task_id, args.role, args.decision, args.artifact,
-                    args.code_fingerprint, args.reviewer_id, args.decision_id, args.root, args.run_id)
             else:
                 with store.open() as db:
-                    result = ({"runs": db.runs(args.project_id, args.since)} if args.state_action == "runs"
-                              else db.review_status(args.project_id, args.task_id, args.threshold))
+                    result = {"runs": db.runs(args.project_id, args.since)}
             _print_result(result)
             return 1 if result.get("observability", {}).get("stored") is False or result.get("stopped") else 0
         if args.command == "skill":
@@ -602,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "gate-check":
             result = feature.gate_check(args.feature, agent=args.agent, verify=args.verify,
-                                        root=args.root, verify_profile=args.verify_profile, risk_base=args.risk_base, evidence=args.evidence)
+                                        root=args.root, verify_profile=args.verify_profile, risk_base=args.risk_base)
             _print_result(result)
             return 0 if result["passed"] else 1
         if args.command == "list-artifacts":
@@ -611,7 +491,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "handoff":
             result = handoff.validate(args.from_agent, args.to_agent, args.feature,
                                      root=args.root, purpose=args.purpose, verify=args.verify,
-                                     verify_profile=args.verify_profile, risk_base=args.risk_base, evidence=args.evidence)
+                                     verify_profile=args.verify_profile, risk_base=args.risk_base)
             _print_result(result)
             return 0 if result["passed"] else 1
         if args.command == "run":

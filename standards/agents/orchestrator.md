@@ -36,9 +36,7 @@ orchestrator 를 별도 subagent 로 띄우는 것은 사용자가 "planner 부�
 
 | 요청 | 역할 원본 |
 |---|---|
-| 투자 리서치·전략/백테스트 검토 | standards/agents/investment.md |
-| 전략 명세·통계·백테스트 타당성 | standards/agents/quant.md |
-| 투자 노출·손실 시나리오·위험 통제 | standards/agents/investment-risk.md |
+| 투자 리서치·전략/통계·백테스트·투자 위험 검토, 반대 검토 | standards/agents/investment.md |
 | 기획과 작업 분할 | standards/agents/planner.md |
 | 구현 | standards/agents/backend.md |
 | 리뷰 | standards/agents/reviewer.md |
@@ -89,8 +87,8 @@ CLI 종료, 문서 형식 검사, 테스트 통과, 사람 승인을 구분한�
 
 # Local Observation
 
-등록 프로젝트의 직접 세션은 phase 완료·검증 직전에 `state checkpoint <run-id> --phase <phase> --next-action "<다음 작업>"`를 기록한다. 중단 후 `state resume`으로 변경 경로·프로세스·외부 액션을 확인한다. `resumable`인 경우만 사용자 지시에 따라 `state continue <run-id> --pid <새 세션 PID>`로 새 실행을 연결하며, pending 외부 액션은 자동 실행하지 않는다.
+등록 프로젝트의 직접 세션은 phase 완료·검증 직전에 `state checkpoint <run-id> --phase <phase> --next-action "<다음 작업>"`를 기록한다. 중단 후 `state resume`으로 변경 경로·프로세스를 확인한다. `resumable`인 경우만 사용자 지시에 따라 새 세션에서 같은 기능 키로 `state start`를 실행해 이어서 작업하며, 이전 실행의 push/PR 같은 외부 액션은 자동 실행하지 않는다.
 
 직접 세션은 관측이 켜져 있을 때 공통 state start/end 명령으로 실행을 기록한다. orchestrator 는 대화 세션이든 무인 subagent 든 자기 run 을 열지 않는다. 각 역할이 자기 run 을 열고 닫으며(task_id 는 기능 키 `<type>/<name>`), orchestrator 는 다음 역할을 시작시키기 전에 앞 역할의 run 이 끝났는지(`state runs`) 확인한다. 한 세션에서 run 이 겹치면 세션 사용량이 어느 run 에도 귀속되지 않고 모호로 집계된다. wrapper는 자동 기록하므로 중복 시작하지 않는다.
-리뷰 판정은 담당자가 review_result_record로 명시 기록하며 같은 판정 재전송에는 같은 decision_id를 사용한다. CLI 성공을 승인으로 바꾸지 않는다.
-관측 실패는 알리고 개발은 계속한다. 필요한 검증 증거 저장 실패는 완료로 간주하지 않는다. 역할별 반복 반려는 review_cycle_status로 확인하고 임계 도달 시 사용자 개입을 요청한다.
+리뷰 판정은 담당 산출물의 front-matter `status`(approved/rejected)로 남긴다. CLI 성공을 승인으로 바꾸지 않는다.
+관측 실패는 알리고 개발은 계속한다. 필요한 검증 증거 저장 실패는 완료로 간주하지 않는다. 같은 역할의 반려가 반복되면(기본 3회) 사용자 개입을 요청한다.
