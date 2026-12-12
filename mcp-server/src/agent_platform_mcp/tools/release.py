@@ -27,7 +27,7 @@ _ACTION_OUTPUTS: dict[str, list[str]] = {
 def _build_prompt(feature: str, action: str, context: runner.ProjectContext) -> str:
     feature_dir = runner.feature_directory(feature, context)
     action_desc = {
-        "pr-body": "GitHub PR body 작성 (templates/PR-TEMPLATE.md 구조 준수)",
+        "pr-body": "GitHub PR body 작성 (templates/PR-BODY.md 구조 준수)",
         "release-note": "RELEASE-NOTE.md 작성 (Semantic Versioning, 마이그레이션, 롤백 포함)",
         "checklist": "배포 체크리스트 작성 (모니터링/알람/카나리/롤백 트리거)",
         "all": "PR body + RELEASE-NOTE + 배포 체크리스트 통합 생성",
@@ -45,7 +45,7 @@ def _build_prompt(feature: str, action: str, context: runner.ProjectContext) -> 
         f"- DB 검토: {feature_dir}/DB-REVIEW.md\n"
         f"- 테스트 계획: {feature_dir}/TEST-PLAN.md\n"
         f"- 커밋 내역: `git log --oneline` 로 최근 변경 확인\n"
-        f"- 템플릿: {ROOT / 'templates/PR-TEMPLATE.md'}, {ROOT / 'templates/RELEASE-NOTE.md'}\n"
+        f"- 템플릿: {ROOT / 'templates/PR-BODY.md'}, {ROOT / 'templates/RELEASE-NOTE.md'}\n"
         f"- 규약: {ROOT / 'standards/commit-convention.md'}\n\n"
         f"산출물 (각 파일은 Front-matter 포함, status=draft):\n"
         f"- action=pr-body → {feature_dir}/{PR_BODY_FILE} 작성\n"

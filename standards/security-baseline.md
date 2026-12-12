@@ -1,6 +1,6 @@
 # Security Baseline
 
-## 절대 규칙 (글로벌 CLAUDE.md 상속)
+## 절대 규칙
 - `.env`, `.pem`, `.key`, `credentials`, `secret*` 파일 읽기/쓰기 금지
 - API 키, 비밀번호, 토큰 **코드 하드코딩 금지**
 - 발견 즉시 경고 + 제거 후 환경변수 또는 Secret Manager로 이전

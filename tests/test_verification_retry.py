@@ -78,3 +78,26 @@ class EvidenceLinkageRemovedTest(ObservationFixture, unittest.TestCase):
         output = handoff.validate("backend", "reviewer", "sample-task", root="test-project", verify=False)
         self.assertFalse({"evidence", "approved_fingerprint"} & set(output))
         self.assertNotIn("evidence", output["gate_check"])
+
+
+class UnsupportedSettingTest(ObservationFixture, unittest.TestCase):
+    """L-2: gate.evidence_enforced is reported by the gate and doctor, never silently ignored."""
+
+    def test_gate_and_doctor_report_evidence_enforced(self):
+        from agent_platform_mcp.tools import doctor
+        base = feature.gate_check("sample-task", root="test-project")
+        self.assertNotIn("config_warnings", base)
+        settings = {"gate": {"evidence_enforced": True}}
+        with patch.object(config, "agent_config", return_value=settings), \
+                patch.object(feature, "agent_config", return_value=settings):
+            result = feature.gate_check("sample-task", root="test-project")
+            with patch.object(doctor.shutil, "which", return_value=None), \
+                    patch.object(doctor, "hooks", return_value={}), patch.object(doctor, "hosts", return_value={}), \
+                    patch.object(doctor, "observation_status", return_value={}):
+                diagnosed = doctor.diagnose("test-project")
+        self.assertEqual(len(result["config_warnings"]), 1)
+        self.assertIn("gate.evidence_enforced is not supported", result["config_warnings"][0])
+        self.assertEqual(result["passed"], base["passed"])  # reported, not enforced either way
+        self.assertEqual(diagnosed["config_warnings"], result["config_warnings"])
+        with patch.object(config, "agent_config", return_value={}):
+            self.assertEqual(config.unsupported_settings(), [])

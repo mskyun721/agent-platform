@@ -492,6 +492,9 @@ def gate_check(
     from agent_platform_mcp.tools import usage_report
     result["usage"] = usage_report.gate_usage(context, name, track)  # advisory; `passed` is unchanged (BR-6)
     settings = agent_config()
+    from agent_platform_mcp.config import unsupported_settings
+    if config_warnings := unsupported_settings(settings):
+        result["config_warnings"] = config_warnings  # reported, never a gate failure (`passed` is unchanged)
     if verify:
         verification.run(result, project, selected_profile, settings, _gate_verify_command())
         if settings.get("gate", {}).get("policy_enforced", False) is True and (

@@ -31,7 +31,7 @@ ai_backend: <ai-backend>
 문제는 severity 순서대로 작성한다. 실제 파일과 라인만 인용하고, 추정 파일은 쓰지 않는다.
 
 ### [HIGH] <title>
-- 상태: open (해결 후 담당 검토자가 resolved (<현재 코드 fingerprint>)로 기록)
+- 상태: open (해결 후 담당 검토자가 resolved 로 바꾸고 해결 근거(커밋·파일:라인)를 함께 적는다)
 - 위치: `src/.../Foo.kt:42`
 - 근거:
 - 권장 조치:
@@ -57,11 +57,7 @@ ai_backend: <ai-backend>
 | Finding | Final Severity | 사유 |
 |---|---|---|
 | HIGH: <title> | HIGH | (유지) |
-| MEDIUM: <title> | LOW | false positive — standards/coding-style.md 29라인 참조 |
-
-### Handoff 결정
-- [ ] 승인 (→ QA)
-- [ ] 반려 (→ Backend, 사유: ______)
+| MEDIUM: <title> | LOW | <재분류 근거: 파일:라인> |
 
 ### 추가 의견
 ...

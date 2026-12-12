@@ -252,7 +252,7 @@ def quality(context: projects.ProjectContext, name: str, sources: dict) -> dict:
     rejections = {role: sum(row["decision"] == "rejected" for row in reviews if row["role"] == role)
                   if any(row["role"] == role for row in reviews) else UNKNOWN for role in REVIEW_ROLES}
     streaks, recommended = defaultdict(int), 0
-    for row in reviews:  # one recommendation each time a role reaches 3 consecutive rejections (the rule of the removed store.review_status)
+    for row in reviews:  # a metric: one each time a role reaches 3 consecutive rejections in the stored rows
         streaks[row["role"]] = streaks[row["role"]] + 1 if row["decision"] == "rejected" else 0
         recommended += streaks[row["role"]] == 3
     first = {}

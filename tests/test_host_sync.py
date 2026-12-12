@@ -72,6 +72,29 @@ class HostSyncTest(unittest.TestCase):
         self.assertEqual(sync_hosts.sync_all(repo, check=True), [])
         self.assertEqual(sync_claude_settings.prune_orphan_agents(repo, check=True), [])
 
+    def test_orphan_scan_skips_directories_undecodable_and_non_regular_files(self):
+        import os
+        import sync_hosts
+        import sync_claude_settings
+        repo = self.repo()
+        sync_hosts.sync_all(repo, check=False)
+        sync_claude_settings.prune_orphan_agents(repo)
+        (repo / ".claude/agents/notes.md").write_bytes(b"---\nname: x\n---\n\xff\xfe not utf-8\n")
+        (repo / ".github/agents/broken.agent.md").write_bytes(b"\x80\x81")
+        (repo / ".gemini/commands/bin.toml").write_bytes(b"\xff")
+        (repo / ".github/agents/drafts.agent.md").mkdir()
+        (repo / ".claude/agents/folder.md").mkdir()
+        (repo / ".gemini/commands/dir.toml").mkdir()
+        os.mkfifo(repo / ".claude/agents/pipe.md")
+        os.mkfifo(repo / ".github/agents/pipe.agent.md")
+        self.assertEqual(sync_hosts.sync_all(repo, check=True), [])
+        self.assertEqual(sync_claude_settings.prune_orphan_agents(repo, check=True), [])
+        script = [sys.executable, str(ROOT / "scripts/sync_claude_settings.py"), "--repo-root", str(repo), "--agents-only"]
+        for extra in ([], ["--check"]):
+            done = subprocess.run([*script, *extra], capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue((repo / ".claude/agents/notes.md").exists() and (repo / ".github/agents/drafts.agent.md").is_dir())
+
     def test_cli_check_fails_on_an_orphan(self):
         repo = self.repo()
         script = [sys.executable, str(ROOT / "scripts/sync_claude_settings.py"), "--repo-root", str(repo)]

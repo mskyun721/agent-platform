@@ -16,6 +16,8 @@ SECTIONS = {
     "security": ("## 1. Risk Level", "## 2. Findings", "## 3. Checklist", "## 4. Recommendations"),
     "dba": ("## 1. Summary", "## 2. Query Complexity", "## 3. Schema and Indexes", "## 4. Findings", "## 5. Action Items"),
 }
+# Profiles whose output may contain no `## ` heading besides the required ones (a spliced section must be whole).
+EXCLUSIVE = {"investment-challenge"}
 TITLES = {"investment": "INVESTMENT REPORT", "investment-challenge": "INVESTMENT COUNTER-REVIEW", "reviewer": "REVIEW", "security": "SECURITY AUDIT", "dba": "DB REVIEW"}
 
 
@@ -28,19 +30,16 @@ def _mask(text: str) -> str:
                   r"\1[REDACTED]", text)
 
 
-def prepare(stdout: str, *, role: str, feature: str, exit_code: int) -> tuple[str, dict]:
-    title = f"# {TITLES[role]}: {feature}"
-    required = (title, *SECTIONS[role])
-    lines = []
-    headings = set()
-    masked_lines = 0
+def outside_fences(lines: list[str]) -> tuple[list[tuple[int, str]], str | None]:
+    """(index, right-stripped line) for every line outside code fences, and the still-open fence.
+
+    The single heading rule: trailing spaces and CR are ignored, fenced lines never count.
+    Validation and section splicing (tools.investment) both use it.
+    """
+    found = []
     fence = None
-    for line in stdout.splitlines():
-        if any(pattern.fullmatch(line) for pattern in BANNER_PATTERNS):
-            masked_lines += 1
-            continue
-        stripped = line.strip()
-        marker = re.match(r"^(`{3,}|~{3,})(.*)$", stripped)
+    for index, line in enumerate(lines):
+        marker = re.match(r"^(`{3,}|~{3,})(.*)$", line.strip())
         if marker:
             run, rest = marker.groups()
             if fence is None:
@@ -48,9 +47,26 @@ def prepare(stdout: str, *, role: str, feature: str, exit_code: int) -> tuple[st
             elif run[0] == fence[0] and len(run) >= len(fence) and not rest.strip():
                 fence = None
         elif fence is None:
-            headings.add(line.rstrip())
+            found.append((index, line.rstrip()))
+    return found, fence
+
+
+def prepare(stdout: str, *, role: str, feature: str, exit_code: int) -> tuple[str, dict]:
+    title = f"# {TITLES[role]}: {feature}"
+    required = (title, *SECTIONS[role])
+    lines = []
+    masked_lines = 0
+    for line in stdout.splitlines():
+        if any(pattern.fullmatch(line) for pattern in BANNER_PATTERNS):
+            masked_lines += 1
+            continue
         lines.append(line)
+    visible, fence = outside_fences(lines)
+    headings = {line for _, line in visible}
     reasons = [f"missing heading: {heading}" for heading in required if heading not in headings]
+    if role in EXCLUSIVE:
+        reasons += [f"unexpected heading: {line}" for _, line in visible
+                    if line.startswith("## ") and line not in required]
     if exit_code:
         reasons.append("CLI exited unsuccessfully")
     if fence is not None:

@@ -35,7 +35,7 @@ directories are preserved and reported rather than overwritten.
 
 `enable` requires a registered project ID and materializes supported backends into
 `.claude/skills/<id>` and `.agents/skills/<id>`. No global configuration is changed.
-Native location references checked 2026-09-14: [Claude skills](https://code.claude.com/docs/en/skills),
+Native location references: [Claude skills](https://code.claude.com/docs/en/skills),
 [Codex skills](https://learn.chatgpt.com/docs/build-skills).
 
 State and ownership hashes live in the local project registry. Enable/disable
@@ -59,15 +59,3 @@ It excludes modified or shadowed copies. Same-ID project and known global/ancest
 directories are detected by presence only. Plugin namespaces and arbitrary native
 configuration are not exhaustively inspected: `external_discovery: partial`.
 Common AGENTS policy and project allowlists remain active with all skills disabled.
-
-## Native Smoke Evidence
-
-On 2026-09-14, `uv --directory mcp-server run python ../evals/skill_smoke.py --backend claude`
-and the same command with `--backend codex` both passed. Each used separate fresh
-sessions before/after disable and an unpredictable response token present only in
-the skill body. The outer prompt did not reveal that token or the skill file path.
-Enabled: token observed, exit 0. Disabled: SKILL_UNAVAILABLE observed, token absent,
-exit 0. Managed package removal succeeded. CLI versions: Claude 2.1.269, Codex 0.154.0.
-Temporary package/project registries were isolated; no service or global skill was
-changed. Raw output was discarded; model and token usage remain uncollected.
-This tests native discovery of the probe, not the quality of arbitrary skills.

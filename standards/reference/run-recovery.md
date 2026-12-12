@@ -35,25 +35,19 @@ Schema 3 snapshots preserve checkpoint/control rows. Conflicting imports never
 overwrite live control state. Pruning retains checkpoint-linked runs and active
 control rows. Source bodies are not read when inspecting stored checkpoint hashes.
 
-## External Actions (removed)
-
-The schema 4 external-action ledger (`state actions`, `action-plan`, `action-confirm`,
-`action-execute`, `action-reconcile`) was removed. The `actions` table still exists
-(frozen DDL, no DROP): export still includes its rows, prune still retains runs that
-existing rows reference, and resume still lists them, but import skips them and reports
-`skipped_legacy`. Push and PR are performed directly after explicit user confirmation.
-
 ## Fresh Session
 
 After a `resumable` verdict, start a new run from the new session with `state start`
-for the same feature key and continue from the checkpoint's `resume_prompt`. The
-`state continue` claim command and its continuation links were removed; the
-`continuations` table still exists (frozen DDL, no DROP). Rows written by earlier
-versions are still exported, retained by prune and reported by resume
-(`continuation_run_id`), but import skips them and reports `skipped_legacy`.
+for the same feature key and continue from the checkpoint's `resume_prompt`.
 No native CLI or next_action is auto-executed.
 
+State DBs may also hold rows in the `actions` and `continuations` tables. Export includes
+them, prune retains the runs they reference, and resume lists them (`actions`,
+`continuation_run_id`). Import skips them and reports their count as `skipped_legacy`.
+
 `runs.outcome` records an attempt's process completion, while `runs.state` in
-query responses also reflects the control record. Three consecutive owning-role
-rejections put an active run into waiting. A subsequent successful CLI exit does
-not clear that intervention requirement. Starting a new session is not approval.
+query responses also reflects the control record. A run whose verification retry
+budget is exhausted moves to waiting, and a later successful CLI exit (`completed`)
+keeps it waiting until explicit intervention changes the control state. Repeated
+review rejections are judged by a person; nothing changes run state for them.
+Starting a new session is not approval.

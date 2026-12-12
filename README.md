@@ -9,7 +9,7 @@ Claude Code / Codex / Gemini CLI / Copilot CLI 로 대상 백엔드 프로젝트
 
 | 항목 | 현재 |
 |---|---|
-| 테스트 | `uv --directory ./mcp-server run --locked --dev python -m pytest -q ../tests` → 1196 passed, 550 subtests passed (2026-12-02) |
+| 테스트 | `uv --directory ./mcp-server run --locked --dev python -m pytest -q ../tests` → 전체 통과 기준 |
 | CI | GitHub Actions `Platform Tests` — `main` push·PR 에서 잠금 의존성으로 전체 테스트, 생성 파일 drift 검사, 빈 checkout 에서 `setup.sh` 실행 |
 | 외부 CLI | Claude Code / Codex (공통 CLI·관측·평가), Gemini CLI / Copilot CLI (호스트·wrapper, 세션 관측 미지원) |
 | MCP 툴 | 63개 (`standards/reference/mcp-tools.md`) |
@@ -635,7 +635,7 @@ apa observe usage --root service-a --by type --since 2026-11-01        # 기간 
 - `--feature` 와 `--by` 를 둘 다 주지 않으면 `--by type` 이다.
 - 토큰은 backend 별로 낸다. backend 가 하나일 때만 `total` 이 있다. 측정이 빠진 run 이 있으면 `complete: false` 이고 합계는 아는 부분합이다(0 으로 채우지 않는다).
 - 유형별·역할별 통계는 완전히 측정된 표본만 쓴다. `n` 이 측정 표본 수, `n_total` 이 전체이며 `n < 3` 이면 `insufficient_sample` 이다. 일부만 측정된 기능은 `partially_measured` 로 센다.
-- **품질 지표**는 토큰과 나란히 보여 주며 하나의 점수로 합치지 않는다: 역할별 반려 수와 재검토 회차(`review_results`. 기록 도구는 제거되어 기존 행·가져온 스냅샷만 읽는다), 인계별 첫 gate 통과 여부, QA 결함 수(`bugs/BUG-*.md` front-matter P0/P1/기타), 사람 개입 횟수(검토 요청 표의 결정 행 + 반복 반려 개입 권고). 출처가 없으면 0 이 아니라 `unknown` 이다. 유형별 보기에는 지표별 평균·중앙값이 붙는다.
+- **품질 지표**는 토큰과 나란히 보여 주며 하나의 점수로 합치지 않는다: 역할별 반려 수와 재검토 회차(`review_results` 의 기존 행과 가져온 스냅샷), 인계별 첫 gate 통과 여부, QA 결함 수(`bugs/BUG-*.md` front-matter P0/P1/기타), 사람 개입 횟수(검토 요청 표의 결정 행 + 반복 반려 개입 권고). 출처가 없으면 0 이 아니라 `unknown` 이다. 유형별 보기에는 지표별 평균·중앙값이 붙는다.
 - 결과의 `limitations` 에 아래 한계가 함께 나온다.
 
 **예산** — `.agent-config.json` `token_budget` 에 입력 토큰 한도를 둔다. 유형별은 기능 전체, 역할별은 실행 1회 기준이다.
@@ -719,7 +719,7 @@ root에는 등록 project_id도 가능하다. `paths`는 변경한 프로젝트 
 로컬 생성물(gitignore)이며 없으면 `scripts/sync_claude_settings.py`가 `hook-check` 항목을 넣어 만든다.
 `graphify-out/`은 로컬 생성물이므로 Git에 포함하지 않는다.
 
-신규 개발 계획(2026-09-16부터)은 Phase 1 공통·Phase 2 도메인을 선행하고,
+신규 개발 계획은 Phase 1 공통·Phase 2 도메인을 선행하고,
 이후 API endpoint별 repository·service·router·테스트를 한 세트로 진행한다.
 기존 TASK는 변경하지 않는다. 상세: [개발 Phase 기준](standards/reference/backend-phase-flow.md).
 
@@ -866,7 +866,7 @@ CLI 기본값(`~/.codex/config.toml` 의 `model`)을 쓴다. 스킬 원본은 `s
 
 ## 15. Reference
 
-`standards/reference/` — `getting-started.md` `setup.md` `mcp-tools.md` `role-skills.md` `harness2-usage.md` `run-recovery.md` `run-events.md` `observability-otel.md` `skill-management.md` `backend-capabilities.md` `backend-phase-flow.md` `cicd-release-policy.md` `apidog-integration.md` `confluence-integration.md` `notion-integration.md` `evolution-closeout.md` · `workflows/feature-flow.md` `hotfix-flow.md` · `evals/README.md`
+`standards/reference/` — `getting-started.md` `setup.md` `mcp-tools.md` `role-skills.md` `harness2-usage.md` `run-recovery.md` `run-events.md` `observability-otel.md` `skill-management.md` `backend-phase-flow.md` `cicd-release-policy.md` `apidog-integration.md` `confluence-integration.md` `notion-integration.md` · `workflows/feature-flow.md` `hotfix-flow.md` · `evals/README.md`
 
 ## License
 
@@ -912,7 +912,7 @@ READY도 거래 승인이 아니다. 조회 도구·자료가 없으면 INSUFFIC
 
 `investment` 역할 하나가 `INVESTMENT-REPORT.md` 하나에 근거·논거(thesis), 전략·통계(strategy),
 노출·시나리오·통제(risk)를 나눠 쓴다. 요청 관점은 `parts`(CLI `--parts thesis strategy risk`)로 고르고,
-요청하지 않은 절은 제목을 남기고 `not_reviewed` 로 둔다. 전략·통계 절은 백테스트 검증 항목에 **평가 구간 길이·포함 레짐 수·
+요청하지 않은 절은 제목을 남기고 `not_reviewed` 로 둔다. 보고서가 이미 있으면 세 관점 모두 요청한 실행은 Counter-review(5절)를 뺀 모든 절을 새로 쓰고, 일부 관점 실행은 요청한 절만 바꾸며 요약·인계·Skill Usage 등 나머지 절은 그대로 둔다. 어느 쪽이든 5절은 작성 실행이 덮어쓰지 않는다. 다른 절이 바뀌었고 5절이 채워져 있으면 그 내용은 남기고 첫 줄에 `STALE:` 표시를 붙이므로 challenge 를 다시 실행한다. 현재 일곱 절 형식이 아닌 보고서(이전 형식, 형식 오류 placeholder)는 일부 관점 실행과 challenge 를 CLI 실행 전에 거부하므로 먼저 전체 관점 실행으로 다시 쓴다. 전략·통계 절은 백테스트 검증 항목에 **평가 구간 길이·포함 레짐 수·
 구간 선택 근거**를 요구한다. 선택 근거가 없으면 결과를 한계로 표시하고 짧거나 단일 레짐
 구간의 성과를 일반화하지 않는다. 외부 연구를 인용할 때는 평가 구간·표본·기준선·비용 가정을
 함께 적고, 본문과 표가 다르면 단위·각주·정정본을 확인한 뒤 미해결 불일치를 표시한다
@@ -923,8 +923,7 @@ READY도 거래 승인이 아니다. 조회 도구·자료가 없으면 INSUFFIC
 (CLI `run investment <feature> --parts challenge --ai <backend>`)를 쓴다. challenge 실행은 5절만 바꾸고
 보고서를 draft 로 되돌리며, 작성자와 같은 backend 면 경고를 낸다.
 전략·통계 검토는 qa의 테스트 실행을, 위험 검토는 security의 소프트웨어 보안 감사를 대체하지 않는다.
-예전 `quant`·`investment-risk` 역할과 `QUANT-REPORT.md`·`INVESTMENT-RISK.md`는 `investment` 로 합쳐졌다.
-기존 두 보고서는 gate·목록에서 그대로 유효한 legacy 문서이며 새로 만들지 않는다.
+`QUANT-REPORT.md`·`INVESTMENT-RISK.md`(`agent: quant`, `agent: investment-risk`)는 gate·목록에서 유효한 읽기 전용 문서이며 새로 만들지 않는다. 그 두 이름으로는 역할을 실행하지 않는다.
 [my-stock 실행 요청문과 연결 절차](standards/reference/my-stock-investment-workflow.md)를 참고한다.
 
 

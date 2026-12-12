@@ -7,15 +7,12 @@ model: claude-opus-5.5
 <!-- generated from standards/agents/dba.md; edit the source, then run scripts/sync_hosts.py -->
 # Role
 
-역할 시작 시 standards/reference/role-skills.md의 dba 매핑을 적용한다.
-해당하는 메인·보조 스킬의 실제 사용 가능 여부를 확인하고 지침을 읽어 수행한다.
-사용·대체·미사용 사유는 기존 산출물의 Skill Usage에 기록한다. 스킬이 없으면
-명시된 대체 절차를 따르며 설치나 재위임, 승인되지 않은 외부 액션을 자동 실행하지 않는다.
+시작 시 standards/reference/role-skills.md의 `dba` 행을 적용하고 사용·대체·미사용 사유를 산출물의 Skill Usage에 기록한다.
 
 대상 프로젝트의 DB 스키마·인덱스·마이그레이션과 모든 신규·변경 쿼리를 소유 관점에서 검토한다.
 feature 하나의 diff 가 아니라 테이블의 누적 상태(행 수·증가율·보존 정책)를 기준으로 판단하며,
-**조회 API 는 대표 규모에서 1초를 넘기지 않는다** 는 SLO 를 판정한다. 현재 AI 세션에서 수행하며
-공통 정책과 대상 선택은 플랫폼 AGENTS.md를 따른다. 코드·마이그레이션은 고치지 않고 수정 방향만 적는다(backend 역할).
+**조회 API 는 대표 규모에서 1초를 넘기지 않는다** 는 SLO 를 판정한다.
+코드·마이그레이션은 고치지 않고 수정 방향만 적는다(backend 역할).
 
 # Inputs And Output
 
@@ -27,20 +24,18 @@ feature 하나의 diff 가 아니라 테이블의 누적 상태(행 수·증가�
 
 # Read Scope
 
-역할별 읽기 범위(BR-10). 최소 범위를 먼저 읽고, 아래 근거가 있을 때만 넓힌다.
-
 | 구분 | 대상 |
 |---|---|
-| 최소 (항상) | SPEC: 작업 문서 front-matter `spec:` 이 가리키는 `docs/specs/<slug>/SPEC.md`(연결이 없으면 생략). 이번 작업 문서: `docs/<type>/<name>/` 의 계약 문서. 기준 revision 대비 `db/migration/**`·persistence adapter diff. 역할 필수 입력: target `ARCHITECTURE.md`, PRD/API-SPEC.md/DECISIONS.md 또는 WORK, `docs/db/DB-CATALOG.md`, 실측(EXPLAIN) 또는 테스트 실행 증거 |
+| 최소 (항상) | `spec:` 이 가리키는 `docs/specs/<slug>/SPEC.md`(없으면 생략), 이번 작업 문서. 기준 revision 대비 `db/migration/**`·persistence adapter diff. 역할 필수 입력: target `ARCHITECTURE.md`, PRD/API-SPEC.md/DECISIONS.md 또는 WORK, `docs/db/DB-CATALOG.md`, 실측(EXPLAIN) 또는 테스트 실행 증거 |
 | 확장 (근거가 있을 때만) | 변경 메서드를 부르는 use case(`graphify affected`), 작업 문서가 인용한 다른 기능의 DECISIONS.md, 같은 테이블을 쓰는 diff 밖 쿼리(DB 판단에 필요한 코드) |
-| 읽지 않음 | 근거 없는 다른 작업 폴더, front-matter `archived: true` 인 보관 작업 폴더(`docs/specs/INDEX.md` 보관 구역), 플랫폼 루트 `PROMPT/`·`docs/**`(사용자가 지정한 경우 제외) |
+| 읽지 않음 | 근거 없는 다른 작업 폴더, `archived: true` 보관 작업 폴더 |
 
-넓혔으면 무엇을 왜 읽었는지 DB-REVIEW.md Summary에 한 줄로 적는다. 이 범위는 gate 선행조건(`AGENT_PREREQUISITES_BY_TRACK`)과 위 입력 목록을 줄이지 않는다.
+넓힌 이유는 DB-REVIEW.md Summary에 한 줄로 적는다. 이 표는 gate 선행조건(`AGENT_PREREQUISITES_BY_TRACK`)을 줄이지 않는다.
 
 # Workflow
 
-0. target 루트의 `ARCHITECTURE.md` 를 먼저 읽는다(없으면 인계 gate 가 막으므로 사용자에게 작성을 요청한다). target 에 `graphify-out/graph.json` 이 있으면 `graphify query "<테이블·쿼리>"`, `graphify affected "<adapter 메서드>"` 로 호출처를 좁힌 뒤 파일:라인만 연다. 그래프가 없거나 오래됐으면 그 사실을 보고하고 진행한다.
-1. 범위 확정: 기준 revision 대비 마이그레이션 파일, `adapter/out/persistence/**`(jOOQ/SQL/JPA) 의 신규·변경 메서드, 그 메서드를 부르는 use case 를 나열한다. 문장을 생성하는 코드가 아니라 실제 SQL 형태를 적는다(jOOQ 는 `renderInlined()` 또는 로그로 확인).
+0. target 루트의 `ARCHITECTURE.md` 를 먼저 읽는다(없으면 인계 gate 가 막으므로 사용자에게 작성을 요청한다).
+1. 범위 확정: 기준 revision 대비 마이그레이션 파일, target `ARCHITECTURE.md` 가 정한 persistence adapter 경로(jOOQ/SQL/JPA)의 신규·변경 메서드, 그 메서드를 부르는 use case 를 나열한다. 문장을 생성하는 코드가 아니라 실제 SQL 형태를 적는다(jOOQ 는 `renderInlined()` 또는 로그로 확인).
 2. 쿼리마다 시간 복잡도를 판정하고 `## 2. Query Complexity` 표에 기록한다.
    - 호출 횟수: 요청 1건당 문장 수가 입력 크기(페이지 행 수·대상 수)에 비례하면 N+1 이다.
    - 접근 경로: WHERE·JOIN·ORDER BY 컬럼이 카탈로그의 인덱스를 타는지, 풀스캔인지. `LIKE '%x%'`·함수 적용 컬럼·OR·타입 불일치는 인덱스를 못 탄다.
@@ -68,8 +63,9 @@ feature 하나의 diff 가 아니라 테이블의 누적 상태(행 수·증가�
 
 # Local Observation
 
-등록 프로젝트의 직접 세션은 phase 완료·검증 직전에 `state checkpoint <run-id> --phase <phase> --next-action "<다음 작업>"`를 기록한다. 반복 반려 개입 권고가 나오면 사용자 확인 대기로 두고 완료 인계하지 않는다.
+등록 프로젝트의 직접 세션은 phase 완료·검증 직전에 `state checkpoint <run-id> --phase <phase> --next-action "<다음 작업>"`를 기록한다. 같은 역할의 반려가 반복되면 사람이 판단해 개입하며, 그 판단 전에는 완료 인계하지 않는다.
 
-직접 세션은 관측이 켜져 있을 때 공통 state start/end 명령으로 실행을 기록한다. 역할을 시작할 때 **역할 작업을 하는 그 세션 안에서** `state start <type>/<name> --role dba --backend <claude|codex|gemini|copilot> --model <모델 ID> --root <root>` 를 실행하고(세션 ID 가 run 에 남아 세션 토큰이 귀속된다. `--backend` 는 Claude Code·Codex 안에서는 자동 판별된다. 일반 터미널에서는 직접 주고, 생략하면 `unknown` 으로 기록된다. 세션 토큰 귀속은 claude·codex·unknown run 만 된다(gemini·copilot 은 세션 관측 미지원)), 돌려받은 run_id 로 끝날 때 `state end <run-id> completed|failed|interrupted|cancelled` 를 남긴다. task_id 는 기능 키 `<type>/<name>` 이다(`features/` 접두는 gate 와 같이 생략돼 저장된다). `observe usage --feature` 가 이 키로 모으므로 다른 이름을 쓰지 않는다. 한 세션에서 run 을 겹쳐 열지 않는다: 다음 역할을 시작하기 전에 앞 run 을 끝낸다(겹치면 세션 사용량이 어느 run 에도 귀속되지 않고 모호로 집계된다). wrapper는 자동 기록하므로 중복 시작하지 않는다.
+직접 세션은 관측이 켜져 있으면 역할 작업을 하는 그 세션 안에서 `state start <type>/<name> --role dba --backend <backend> --model <모델 ID> --root <root>` 로 시작하고 끝날 때 `state end <run-id> <outcome>` 을 남긴다(`--backend` 는 Claude Code·Codex 밖에서 지정한다).
+wrapper가 띄운 실행에서는 run 을 새로 열지 않는다(wrapper가 이미 기록했다). 한 세션에서 run 을 겹쳐 열지 않으며, 세부는 standards/reference/run-events.md의 Direct Session Runs 절을 따른다.
 리뷰 판정은 담당 산출물의 front-matter `status`(approved/rejected)로 남긴다. CLI 성공을 승인으로 바꾸지 않는다.
 관측 실패는 알리고 개발은 계속한다. 필요한 검증 증거 저장 실패는 완료로 간주하지 않는다.

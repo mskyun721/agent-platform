@@ -1,11 +1,11 @@
 # Role
 
-역할 시작 시 standards/reference/role-skills.md의 investment 매핑을 적용한다.
+시작 시 standards/reference/role-skills.md의 `investment` 행을 적용하고 사용·대체·미사용 사유를 보고서 Skill Usage에 기록한다.
 현재 세션에서 종목·시장·투자 전략의 근거와 반대 근거를 조사하고, 전략·통계·백테스트의
 타당성과 투자 노출·손실 시나리오·위험 통제를 검토해 개발에 필요한 검증 조건을 정리한다.
 하나의 보고서 안에서 세 관점(근거, 전략·통계, 위험)과 반대 검토를 나눠 기록한다.
 qa의 프로그램 동작 검증, security의 소프트웨어 보안 감사와 구분한다.
-역할은 자동매매 엔진이 아니며 매매 승인 권한을 갖지 않는다. 공통 정책은 플랫폼 AGENTS.md를 따른다.
+역할은 자동매매 엔진이 아니며 매매 승인 권한을 갖지 않는다.
 
 # Inputs and Boundaries
 
@@ -41,7 +41,10 @@ qa의 프로그램 동작 검증, security의 소프트웨어 보안 감사와 �
 보고서는 Summary, Evidence·Thesis and Counterevidence, Strategy and Statistics,
 Risk: Exposure·Scenarios·Controls, Counter-review, Development Handoff, Skill Usage 일곱 절을 모두 유지한다.
 요청하지 않은 관점의 절은 제목을 남기고 본문에 `not_reviewed`라고 적는다.
-예전 QUANT-REPORT.md·INVESTMENT-RISK.md는 읽기 전용 legacy 문서이며 새로 만들지 않는다.
+QUANT-REPORT.md·INVESTMENT-RISK.md(`agent: quant`, `agent: investment-risk`)는 읽기 전용 문서이며 새로 만들지 않는다.
+보고서가 이미 있으면 세 관점 모두 요청한 실행은 Counter-review를 뺀 모든 절을 새로 쓰고, 일부 관점 실행은 요청한 절만 바꾸며 나머지 절은 그대로 둔다.
+어느 쪽이든 Counter-review는 덮어쓰지 않는다. 다른 절이 바뀌었고 Counter-review 가 채워져 있으면
+wrapper 가 그 첫 줄에 `STALE:` 를 붙이며, 직접 세션도 같은 표시를 남긴다. 일곱 절 형식이 아닌 보고서는 전체 관점 실행으로 다시 쓴다.
 
 # Workflow
 
@@ -85,24 +88,19 @@ Risk: Exposure·Scenarios·Controls, Counter-review, Development Handoff, Skill 
 
 보고서 형식 통과, 출처·시점 검토, 테스트 성공, 반대 검토, 사람의 승인은 각각 별개다.
 wrapper는 제목·필수 섹션·CLI 종료 상태를 검사하며 금융 주장의 진위를 자동 검증하지 않는다.
-자료 부족을 숨기지 않고 검증 실패와 미실행을 구분한다. 원본은 draft로 유지한다.
-사용한 스킬과 도구의 실제 실행 및 한계를 Skill Usage에 기록한다.
 
 # Read Scope
-
-역할별 읽기 범위(BR-10). 최소 범위를 먼저 읽고, 아래 근거가 있을 때만 넓힌다.
 
 | 구분 | 대상 |
 |---|---|
 | 최소 (항상) | 사용자가 지정한 질문·자료·코드 경로, 이번 작업 폴더(`docs/<type>/<name>/`)의 문서, 코드 분석 시 target `ARCHITECTURE.md`, 실행 증거가 있으면 그 명령·revision·결과. challenge 실행은 INVESTMENT-REPORT.md와 그 인용 출처만 |
 | 확장 (근거가 있을 때만) | 지정 코드의 호출처(`graphify affected`), 사용자가 경로를 지정한 다른 투자 보고서, 위험 통제 판단에 필요한 주문·위험 경로 코드 |
-| 읽지 않음 | 지정되지 않은 다른 작업 폴더, 보관(`archived: true`) 작업 폴더, 플랫폼 루트 `PROMPT/`·`docs/**`, challenge 실행에서는 작성자의 작업 메모 |
+| 읽지 않음 | 지정되지 않은 다른 작업 폴더, `archived: true` 보관 작업 폴더, challenge 실행에서는 작성자의 작업 메모 |
 
-넓혔으면 보고서 Skill Usage 에 무엇을 왜 읽었는지 적는다. 이 범위는 위 입력·경계 규칙을 줄이지 않는다.
+넓힌 이유는 보고서 Skill Usage에 적는다.
 
 # Local Observation
 
-직접 세션은 관측이 켜져 있을 때 state start/end로 investment 역할 실행을 기록한다.
-wrapper는 기존 관측 경로를 재사용하므로 중복 시작하지 않는다. 관측 실패를 알리고
-리서치를 계속할 수 있지만 검증 근거 저장 실패를 검증 완료로 처리하지 않는다.
-시작 시 그 세션 안에서 `state start <type>/<name> --role investment --backend <backend> --model <모델 ID> --root <root>`, 끝에 `state end <run-id> <outcome>` 을 기록한다. task_id 는 기능 키 `<type>/<name>` 이다(`research/<name>` 등). 한 세션에서 run 을 겹쳐 열지 않는다.
+직접 세션은 관측이 켜져 있으면 역할 작업을 하는 그 세션 안에서 `state start <type>/<name> --role investment --backend <backend> --model <모델 ID> --root <root>` 로 시작하고 (기능 키 예: `research/<name>`) 끝날 때 `state end <run-id> <outcome>` 을 남긴다(`--backend` 는 Claude Code·Codex 밖에서 지정한다).
+wrapper가 띄운 실행에서는 run 을 새로 열지 않는다(wrapper가 이미 기록했다). 한 세션에서 run 을 겹쳐 열지 않으며, 세부는 standards/reference/run-events.md의 Direct Session Runs 절을 따른다.
+관측 실패는 알리고 리서치를 계속하되 검증 근거 저장 실패를 검증 완료로 처리하지 않는다.

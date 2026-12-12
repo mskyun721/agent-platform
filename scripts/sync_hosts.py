@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 
-from sync_claude_settings import AGENTS_DIR, ROLES, _FM, _safe_role_file, canonical_body, role_models
+from sync_claude_settings import AGENTS_DIR, ROLES, _FM, _generated_candidate, _safe_role_file, canonical_body, role_models
 
 MARK = "generated from {src}; edit the source, then run scripts/sync_hosts.py"
 _DESC = re.compile(r"^description:[ \t]*(.+?)[ \t]*$", re.M)
@@ -107,9 +107,9 @@ def orphans(repo: Path, rendered: dict[Path, str]) -> list[Path]:
         base = _safe_role_file(repo, directory)
         for path in sorted(base.glob(pattern)) if base.is_dir() else []:
             rel = path.relative_to(repo)
-            if rel in rendered or path.is_symlink():
+            text = None if rel in rendered else _generated_candidate(path)
+            if text is None:
                 continue
-            text = path.read_text(encoding="utf-8")
             header = _FM.match(text)
             line = (text[header.end():] if header else text).split("\n", 1)[0].rstrip("\r")
             body = line[2:] if line.startswith("# ") else line[5:-4] if line.startswith("<!-- ") and line.endswith(" -->") else ""

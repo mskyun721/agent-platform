@@ -9,12 +9,10 @@ seven days (expiry cleanup on access). Existing state metadata and native usage 
 This does not ingest these OTel files, capture arbitrary direct CLI sessions, or reconstruct
 internal model messages. See README's LLM 조회 화면 for opt-out, purge and direct-session recording.
 
-The platform's own store (`.local/state.db`, P4) keeps run/handoff/verification/review
+The platform's own store (`.local/state.db`) keeps run/handoff/verification/review
 metadata and Codex wrapper usage. Everything below is **outside** the platform: the CLIs
 themselves export OpenTelemetry to a collector. Prompt/response bodies stay redacted unless
 you opt in per CLI — do not opt in on shared collectors.
-
-Verified 2026-09-15 through `scripts/otel` collector 0.160.0 (Claude Code 2.1.269, codex-cli 0.154.0); no prompt text arrived with content logging off.
 
 ## 1. Collector
 
@@ -59,14 +57,14 @@ any OpenTelemetry; `evals/auto.py` already records that path.
 Append `scripts/otel/codex-otel.toml` to `~/.codex/config.toml` (user config; there is no
 per-project OTel file). Interactive sessions export logs (API requests, streamed responses,
 user input, tool approvals, tool results), traces and metrics with `service.name=codex-cli`.
-`codex exec` (the platform wrapper) is fully covered on 0.154.0 — verified through the collector:
+`codex exec` (the platform wrapper) exports:
 `service.name=codex_exec`; events `codex.conversation_starts`, `codex.user_prompt`, `codex.api_request`,
 `codex.sse_event`, `codex.turn_ttft`; metrics `codex.turn.token_usage`, `codex.turn.ttft.duration_ms`,
 `codex.turn.e2e_duration_ms`, `codex.turn.tool.call`, `codex.conversation.turn.count` (+ ~50 startup/mcp
 internals); spans `codex.exec` → `session_loop` → `run_turn` → `stream_request` with
 `gen_ai.usage.input_tokens / cache_read.input_tokens / output_tokens`, `codex.usage.reasoning_output_tokens`.
 Pass the `[otel]` config through `~/.codex/config.toml` or `-c otel.…` overrides. The wrapper's `--json`
-usage parsing stays the P4 source of truth; OTel is the external, session-level view.
+usage parsing stays the platform's source of truth; OTel is the external, session-level view.
 
 ## 4. Joining platform runs to CLI traces
 

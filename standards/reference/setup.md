@@ -31,7 +31,7 @@ codex login
 ## MCP
 Claude uses checked-in project config. Codex needs user-level registration:
 ```bash
-codex mcp add agent-platform -- uv --directory ./mcp-server run agent-platform-mcp
+codex mcp add agent-platform -- uv --directory /ABS/PATH/agent-platform/mcp-server run agent-platform-mcp  # 절대 경로 필수
 ```
 
 Gemini reads the generated `.gemini/settings.json`; Copilot reads the workspace

@@ -13,7 +13,8 @@
 | planner | 검토 결과를 어떤 변경과 인수 기준으로 구현할 것인가? | PRD.md, TASK.md, API-SPEC.md (API 변경 시 openapi.yaml) |
 
 보고서는 target `docs/research/strategy-review/`에 저장한다. 관점은 한 번에 모두 또는 나눠서 요청할 수 있다.
-예전 QUANT-REPORT.md·INVESTMENT-RISK.md는 읽기 전용 legacy 문서로 남는다.
+보고서가 이미 있으면 세 관점 모두 요청한 실행은 Counter-review(5절)를 뺀 모든 절을 새로 쓰고, 일부 관점 실행은 요청한 절만 바꾸며 요약·인계·Skill Usage 등 나머지 절은 그대로 둔다. 어느 쪽이든 5절은 작성 실행이 덮어쓰지 않는다. 다른 절이 바뀌었고 5절이 채워져 있으면 그 내용은 남기고 첫 줄에 `STALE:` 표시를 붙이므로 challenge 를 다시 실행한다. 현재 일곱 절 형식이 아닌 보고서(이전 형식, 형식 오류 placeholder)는 일부 관점 실행과 challenge 를 CLI 실행 전에 거부하므로 먼저 전체 관점 실행으로 다시 쓴다.
+QUANT-REPORT.md·INVESTMENT-RISK.md(`agent: quant`, `agent: investment-risk`)는 읽기 전용 문서이며 새로 만들지 않는다.
 다른 보고서를 인용할 때 원출처·데이터 시점·코드 revision을 재확인하며 초안에 대한 동의를 승인으로 처리하지 않는다.
 
 ## 현재 세션에서 요청하기
@@ -42,7 +43,7 @@ research/strategy-review/INVESTMENT-REPORT.md를 반대 검토해줘. 보고서�
 ```text
 planner 역할로 root=/path/to/my-stock에
 investment-validation 기능을 계획해줘. docs/research/strategy-review/의
-INVESTMENT-REPORT.md(있으면 legacy QUANT-REPORT.md, INVESTMENT-RISK.md도)를 읽어줘.
+INVESTMENT-REPORT.md(있으면 QUANT-REPORT.md, INVESTMENT-RISK.md도)를 읽어줘.
 초안의 미검증 가정을 확정 사실로 취급하지 말고 인수 기준과 검증 과제로 변환해줘.
 docs/features/investment-validation/에 기존 planner 산출물을 작성하고
 기존 랭킹 변경을 보존하면서 독립 검증 가능한 작업으로 나눠줘.
@@ -72,12 +73,10 @@ dry-run은 경로·프롬프트만 확인하며 보고서를 생성하지 않는
 기존 서버가 실행 중이면 새 도구 목록을 반영하도록 MCP 서버를 재시작/재연결한다.
 Claude adapter 역시 새 세션에서 역할 등록을 확인한다.
 
-## 확인된 연계와 한계
+## 한계
 
-2026-09-23 실제 my-stock root와 기존 `refactor/investment-agent-adoption` 작업 폴더를 대상으로
-당시의 세 MCP 함수(investment·quant·investment-risk, 2026-12-07 investment 하나로 통합)의 dry-run을 실행했다. 세 출력 경로가 my-stock 아래로 결정되는 것과
-Codex read-only sandbox, active-project 불변을 확인했다. 제품 파일이나 투자 보고서는 생성하지 않았다.
-실제 외부 AI 분석, 시장 데이터 조회, 백테스트 실행, 주문 연계는 이 연결 확인에 포함되지 않는다.
+wrapper 의 dry-run 은 출력 경로·프롬프트·read-only sandbox 만 확인한다. 실제 외부 AI 분석, 시장 데이터 조회,
+백테스트 실행, 주문 연계는 포함되지 않는다.
 
-새 역할 추가는 my-stock의 ResearchEvidence 검증기나 자동 paper 운용 기능을 구현하지 않는다.
+이 역할은 my-stock의 ResearchEvidence 검증기나 자동 paper 운용 기능을 구현하지 않는다.
 현재 역할은 구조화된 검토 문서를 개발 흐름에 연결하며 금융 주장의 진위는 자동 승인하지 않는다.

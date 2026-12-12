@@ -95,6 +95,19 @@ _MARKER_RE = re.compile(r"<!-- generated from standards/agents/([a-z0-9-]+)\.md;
                         r"then run scripts/sync_claude_settings\.py --agents-only -->")
 
 
+def _generated_candidate(path: Path) -> str | None:
+    """Text of a regular, UTF-8 file; None for symlinks, directories, other non-regular or undecodable files.
+
+    Such a file cannot carry a readable generated header, so it is treated as hand-written and never fails a sync.
+    """
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def orphan_agents(repo: Path) -> list[Path]:
     """Claude adapters whose generated marker names a role source that no longer exists.
 
@@ -104,9 +117,9 @@ def orphan_agents(repo: Path) -> list[Path]:
     directory = _safe_role_file(repo, AGENTS_DIR)
     orphans = []
     for path in sorted(directory.glob("*.md")) if directory.is_dir() else []:
-        if path.is_symlink():
+        text = _generated_candidate(path)
+        if text is None:
             continue
-        text = path.read_text(encoding="utf-8")
         header = _FM.match(text)
         first = text[header.end():].split("\n", 1)[0] if header else ""
         marker = _MARKER_RE.fullmatch(first.rstrip("\r"))

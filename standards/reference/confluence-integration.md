@@ -101,23 +101,13 @@ confluence_sync_feature(space_key, parent_title, feature_name, overview=True, at
 
 ### publish_spec (SPEC·INDEX 페이지)
 
-```
-publish_spec(slug=None, index=False, allow_draft=False, dry_run=False, root=None, adopt_from=None, confirm=False)   # MCP
-agent-platform-agent publish --spec <slug> [--allow-draft] [--adopt-from OLD_ID] [--dry-run] [--root R]  # CLI
-agent-platform-agent publish --spec-index [--adopt-from OLD_ID] [--dry-run] [--root R]
-```
+공통 계약(confirm, draft·비밀값·없는 SPEC 의 skipped, 다른 project_id 채택, §6 이력 규칙, 비밀값 오탐, exit code, 결과 형태)은
+[mcp-tools.md](mcp-tools.md)의 `publish_spec` 행을 따른다. 아래는 Confluence 대상에만 해당한다.
 
-- 프로젝트 `publish.target` 이 confluence 일 때 `publish.confluence.{space_key, parent_title}` 의 부모 페이지 **직계 자식**으로 SPEC 페이지(제목 = SPEC `title`) 또는 INDEX 페이지(`<project_id> 기능 목록`)를 만들거나 갱신한다. none·미등록 프로젝트는 원격 호출 없이 `skipped` 다. 위 `confluence_sync_feature` 와 달리 **upsert** 다.
+- 프로젝트 `publish.target` 이 confluence 일 때 `publish.confluence.{space_key, parent_title}` 의 부모 페이지 **직계 자식**으로 SPEC 페이지(제목 = SPEC `title`) 또는 INDEX 페이지(`<project_id> 기능 목록`)를 만들거나 갱신한다. 위 `confluence_sync_feature` 와 달리 **upsert** 다.
 - 소유 표시: 페이지 속성(content property) `agent-platform` = `{project_id, slug}` 와 탐색용 label `agent-platform-spec`. 판정은 속성 값으로만 한다. 소유 표시가 있는 페이지만 갱신(버전 +1, 409 는 재조회 후 1회 재시도)한다.
-- 순서: PublishMap(`.local/publish/<project_id>.json` 의 `specs.<slug>`/`index`) 의 page_id → 부모 직계 자식의 같은 제목 → 생성. 같은 제목인데 소유 표시가 없으면 `failed`(`code: title_conflict`). 스페이스 다른 곳이나 휴지통에 같은 제목이 있으면 Confluence 가 생성을 거부해 `failed`(`code: duplicate_title`, `http_status: 400`)다. 휴지통 페이지는 복원하지 않고, 어떤 경우에도 기존 페이지를 덮어쓰지 않는다. 휴지통을 비우거나 SPEC `title` 을 바꾼 뒤 다시 게시한다.
+- 순서: PublishMap(`.local/publish/<project_id>.json` 의 `specs.<slug>`/`index`) 의 page_id → 부모 직계 자식의 같은 제목 → 생성. 같은 제목인데 소유 표시가 없으면 `failed`(`code: title_conflict`). 스페이스 다른 곳이나 휴지통에 같은 제목이 있으면 Confluence 가 생성을 거부해 `failed`(`code: duplicate_title`, `http_status: 400`)다. 휴지통 페이지는 복원하지 않고 기존 페이지를 덮어쓰지 않는다. 휴지통을 비우거나 SPEC `title` 을 바꾼 뒤 다시 게시한다.
 - 매핑은 이 함수가 직접 읽고 쓴다(부모 페이지 id 를 알기 때문). 매핑이 없어도 소유 표시 검색으로 같은 페이지에 다시 연결된다.
-- 업로드 직전에 SPEC.md 를 다시 읽고, 보낼 제목+본문 전체를 비밀 패턴 검사한다. 걸리면 원격 호출 0회로 `skipped`(`secret pattern detected: <kind>`)다. 심링크·경로 이탈 SPEC 은 `skipped`, approved 가 아닌 SPEC 은 `--allow-draft` 없이는 `skipped`(`spec is not approved`)다.
-- 다른 project_id 의 같은 slug 표시는 사용자가 동의했을 때만 채택한다. 동의는 `--adopt-from <old_project_id>`(MCP `adopt_from`) 또는 현재 프로젝트 registry 레코드의 `previous_ids` 목록(읽기만 한다)이다. 채택하면 표시를 새 project_id 로 다시 쓰고 `result.adopted_from` 으로 알린다. 동의가 없으면 쓰지 않고 `failed`(`code: foreign_owner`, `result.found_project_id`)다. 이 기계 registry 에 없다는 것은 동의가 아니다(registry 는 기계마다 다르다). 같은 표시가 정확히 맞는 페이지가 있으면 그 페이지가 채택 후보보다 우선한다. dry-run 은 원격 호출을 하지 않으므로 title_conflict·foreign_owner·채택 여부를 보여 주지 못한다(`result.ownership`); 동의한 ID 만 `result.may_adopt` 로 보인다.
-- SPEC 페이지 §6 변경 이력은 원격 INDEX 규칙을 따른다: fix/·hotfix/ 행은 `날짜 | (비공개)` 로 바꾸고 요약·PR 을 보내지 않는다. 다른 행의 PR 칸은 저장소 URL 없이 `#n` 만 보낸다. 이 규칙은 §6 의 모든 `|` 행에 적용된다(빈 줄 뒤에 이어 쓴 행, 두 번째 `## 6.` 제목 아래 표 포함). §6 제목은 있는데 이력 표 머리행(`| 날짜 | 작업 | 요약 | PR |`)이 없거나, §6 안에 표 행이 아닌 내용(문단·목록·코드 블록·하위 제목)이 있으면 원격 호출 0회로 `skipped`(`code: history_unparsed`)다. 그 내용을 §6 밖으로 옮기거나 표 행으로 바꾼 뒤 다시 게시한다. 원격 INDEX 는 approved SPEC 만 싣는다(승인 전 SPEC 과 그 작업은 건수만 적는다).
-- 비밀값 패턴 오탐: 검사는 게시를 막는 쪽(skipped, exit 3)으로만 틀린다. 알려진 오탐은 (1) 소문자 `sk-` 로 시작하고 숫자가 들어간 20자 이상의 slug·이름(예: `sk-telecom-billing-2026-migration`, `openai-key` 로 검출), (2) 비밀번호 자리에 실제 문자열을 쓴 예시 연결 문자열(예: `postgres://user:password@localhost`, `jdbc:mysql://root:root@localhost`, `url-credentials` 로 검출)이다. `secret_detected`(또는 `secret pattern detected: <kind>`)로 멈추면 kind 를 보고 그 문장을 바꿔 쓰거나(`sk-` 를 앞에 두지 않는 이름, 대문자 `SK-…`), 예시의 비밀번호를 `<password>`·`${DB_PASSWORD}` 같은 placeholder 로 바꾼다. 진짜 비밀값이면 문서에서 지우고 교체(rotation)를 검토한다.
-- MCP `publish_spec` 은 dry-run 이 아니면 `confirm=true` 가 있어야 보낸다. 없으면 아무것도 보내지 않고 `status: confirmation_required` 와 계획(제목·대상·부모)을 돌려준다. `allow_draft` 는 dry-run 이어도 confirm 이 필요하다. CLI 는 사람이 직접 실행하므로 confirm 이 없다. Claude Code 에서는 `confirm=true`(또는 `allow_draft`)인 `publish_spec` 호출마다 PreToolUse hook 이 사용자에게 다시 묻는다(`scripts/sync_claude_settings.py` 가 `.claude/settings.json` 에 생성한다).
-- exit code(`--spec`/`--spec-index`): `published`·`planned` 0, `skipped`(대상 none·draft·비밀값·없는 SPEC 등) 3, `failed`·`{"error"}` 1. `publish <feature>` 의 exit code 는 바뀌지 않았다(skipped 0).
-- 결과: `{"feature": "specs/<slug>"|"specs/INDEX", "project_id", "target": "confluence", "status": "skipped"|"planned"|"confirmation_required"|"published"|"failed", "reason", "result": {"page_id", "url", "action": "created"|"updated", "version"?, "warning"?, "adopted_from"?} | {"code"?, "http_status"?, "found_project_id"?}}` (MCP 는 `confirmation_required` 도 있다)
 
 ### API 서비스 흐름 페이지 (api-flow-page 스킬)
 

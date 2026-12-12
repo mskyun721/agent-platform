@@ -423,6 +423,23 @@ def risk_rules() -> dict:
     return {"paths": paths}
 
 
+# Settings the code no longer reads. They are reported (gate result, doctor) instead of silently ignored.
+UNSUPPORTED_SETTINGS = {
+    ("gate", "evidence_enforced"): "gate.evidence_enforced is not supported and is ignored: the gate has no "
+                                   "acceptance-evidence check; use verify profiles, document approval and gate.policy_enforced",
+}
+
+
+def unsupported_settings(settings: dict | None = None) -> list[str]:
+    settings = agent_config() if settings is None else settings
+    found = []
+    for (section, key), message in UNSUPPORTED_SETTINGS.items():
+        block = settings.get(section)
+        if isinstance(block, dict) and key in block:
+            found.append(message)
+    return found
+
+
 def preferred_cli() -> str:
     """Return the legacy preferred backend; role execution uses strict routing."""
     cli = agent_config().get("preferred_cli", _DEFAULT_CLI)

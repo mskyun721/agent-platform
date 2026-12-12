@@ -49,6 +49,6 @@ OrderPlacementService의 dryRun은 독립 paper 원장과 같지 않다.
 
 investment(thesis·strategy·risk) → investment challenge(새 세션) → planner → backend → reviewer/security → qa 순으로 활용한다.
 역할 전환은 같은 세션에서 가능하며 자동 위임·병렬 실행을 의미하지 않는다.
-사용자가 지정한 같은 작업 폴더의 보고서(legacy QUANT-REPORT·INVESTMENT-RISK 포함)를 읽되 각 검토는 원출처까지 확인한다.
+사용자가 지정한 같은 작업 폴더의 보고서(있으면 QUANT-REPORT·INVESTMENT-RISK 포함)를 읽되 각 검토는 원출처까지 확인한다.
 다른 보고서가 없어도 독립 검토할 수 있고 부족한 입력은 INSUFFICIENT로 기록한다.
 투자 보고서는 개발 참고 자료이며 기존 개발 gate의 필수 산출물로 강제하지 않는다.

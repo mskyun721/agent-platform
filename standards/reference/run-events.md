@@ -1,6 +1,6 @@
 # Run Event Contract v1
 
-P2 defines dataclasses and validators in `agent_platform_mcp.events`; P4 owns collection, SQLite storage,
+`agent_platform_mcp.events` defines the dataclasses and validators; the store and collectors own collection, SQLite storage,
 deduplication, export and retention. Defining an event does not claim it was collected or persisted.
 
 - event_id/run_id are independent UUID4 values. Feature names and retry counters are not run identities.
@@ -10,25 +10,42 @@ deduplication, export and retention. Defining an event does not claim it was col
 - skill_versions maps observed skill IDs to package SHA256 hashes. Empty means not supplied, not proof of no skill usage.
 - collection_source is wrapper/direct/native_import. completeness is full/partial/unavailable.
 - Usage preserves provider source and input/output/cache-read/cache-write fields separately. Unknown is null, not zero.
-  Do not sum cache and input counts without provider-specific semantics. Actual cost and price snapshots belong to P4.
+  Do not sum cache and input counts without provider-specific semantics. Actual cost and price snapshots belong to the store.
 - ReviewResult has distinct decision_id/review_cycle_id/review_attempt_id, reviewer_id, role, attempt, decision,
   code_fingerprint, run_id and docs-relative artifact. A CLI exit code is not a review decision.
 - Deduplicate retransmitted events by event_id and repeated decisions by decision_id. Do not collapse different roles
   that reviewed the same code. Only that role's approved decision resets its consecutive rejected counter.
-- Three consecutive rejections request human intervention; code changes or another role's approval do not reset the count.
+- Repeated rejections of one role are a human decision; no tool records new decisions or changes run state for them. `usage_report` counts rejection streaks from stored rows only, as a metric. Another role's approval does not settle them.
 - Raw prompts, source and tool outputs are not collected by default. Validators check structure, not secret sanitization;
-  P4 collectors must project metadata and mask before storage. No event is stored automatically by this module.
+  Collectors must project metadata and mask before storage. No event is stored automatically by this module.
 
 Example: `errors = validate(event)`. An empty error list means structurally valid, not approved, verified, or persisted.
+
+## Direct Session Runs
+
+Role instructions carry only their own `state start <type>/<name> --role <role> …` / `state end` line; the shared rules are here.
+
+- Run `state start` inside the session that does the role work: the run records that session's ID, so the session's
+  tokens are attributed to it. Pass `--model <id>` and `--root <root>`.
+- `--backend` is detected inside Claude Code and Codex. In a plain terminal pass it; when omitted it is recorded as
+  `unknown`. Session tokens are attributed only to claude, codex and unknown runs (Gemini and Copilot have no session
+  observation).
+- `task_id` is the feature key `<type>/<name>`; a `features/` prefix is dropped, as the gate does. `observe usage --feature`
+  groups by this key, so use no other name.
+- End with `state end <run-id> completed|failed|interrupted|cancelled`.
+- Never keep two runs open in one session: end the previous role's run before starting the next. Overlapping runs make the
+  session's usage ambiguous and it is attributed to neither.
+- Wrapper runs (`*_run`, `run <role>`) record themselves; do not start a second run for them.
+- Report an observation failure and continue the work; a failure to store required verification evidence is not completion.
 
 ## SQLite Storage
 
 `tools.store.open()` opens `.local/state.db` (or `AGENT_PLATFORM_STATE_DB`) with
 schema version 8, foreign keys, five-second lock timeout and transactional writes.
-Versions 1-7 migrate incrementally: evidence, checkpoint/control, external actions,
-continuation links, learning/feedback, improvements, then the `events_run` index (8). The evidence, external actions,
-continuation, feedback and improvements features were removed;
-their tables are still created from frozen DDL in `store.py` (no DROP) and nothing writes to them. The separate RunEvent wire contract remains version 1.
+Migrations 1-8 create, in order, the evidence, checkpoint/control, actions, continuations, feedback and
+improvements tables and then the `events_run` index. The evidence, actions, continuations, feedback and
+improvements tables are read for existing rows only; nothing writes to them. The separate RunEvent wire
+contract remains version 1.
 Store objects are context managers. New files use mode 0600. Symlink paths and
 unknown future schemas fail closed. Store initialization/I/O errors are reported
 as StoreError without raw SQLite diagnostics.
@@ -70,18 +87,15 @@ Default explicit prune cutoff is 180 days; no background deletion occurs.
 
 ## Codex Native Usage
 
-CLI 0.154.0 live JSON probe (2026-09-14) returned one turn.completed usage object
-with input_tokens=15557, cached_input_tokens=12160, cache_write_input_tokens=0,
-output_tokens=5, reasoning_output_tokens=0. The collector maps the first four
-fields, without adding cached or reasoning tokens again. These are probe values,
-not estimates of normal task cost. Native source identity includes thread ID and
+The collector reads the `turn.completed` usage object and maps `input_tokens`, `cached_input_tokens`,
+`cache_write_input_tokens` and `output_tokens`, without adding cached or reasoning tokens again. Native source identity includes thread ID and
 the single observed turn; a repeated source cannot be attributed to another run.
 Multiple completed turns, malformed streams, missing thread identity or invalid
 counts remain unavailable rather than being guessed or blindly summed. Resume
 telemetry needs a separate source-event adapter; this parser handles fresh exec only.
 
 
-## Trace context (P8)
+## Trace context
 
 `run_started.payload` may carry `trace_id` (32 hex) and `span_id` (16 hex) parsed from the
 `TRACEPARENT` environment variable (W3C trace context, version `00`, non-zero ids). They join a

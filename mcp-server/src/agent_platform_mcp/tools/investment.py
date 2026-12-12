@@ -1,5 +1,6 @@
 """Investment research reports; no trading or product-code execution contract."""
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -27,18 +28,67 @@ def _parts(parts) -> tuple[str, ...]:
     return chosen
 
 
-def _section(body: str, heading: str) -> tuple[int, int]:
-    """Line span of a section's body (after its heading, up to the next `## ` heading)."""
-    lines = body.split("\n")
-    start = lines.index(heading) + 1
-    end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
-    return start, end
+REQUIRED = stdout_artifacts.SECTIONS["investment"]
+STALE = "STALE:"  # first line of a Counter-review whose reviewed sections changed afterwards
 
 
-def _replace(body: str, heading: str, text: str) -> str:
-    lines = body.split("\n")
-    start, end = _section(body, heading)
-    return "\n".join(lines[:start] + ["", text.strip(), ""] + lines[end:])
+def _index(lines: list[str], headings) -> dict[str, int]:
+    """First line index of each wanted heading, by the validation rule (outside fences, right-stripped)."""
+    found: dict[str, int] = {}
+    for index, line in stdout_artifacts.outside_fences(lines)[0]:
+        if line in headings and line not in found:
+            found[line] = index
+    return found
+
+
+def _span(lines: list[str], heading: str, headings=REQUIRED) -> tuple[int, int]:
+    """Body lines of `heading`: after it, up to the next required heading (sub-headings stay inside)."""
+    index = _index(lines, headings)
+    start = index[heading] + 1
+    return start, min([i for i in index.values() if i >= start], default=len(lines))
+
+
+def _block(lines: list[str]) -> list[str]:
+    while lines and not lines[0].strip():
+        lines = lines[1:]
+    while lines and not lines[-1].strip():
+        lines = lines[:-1]
+    return lines
+
+
+def _put(lines: list[str], heading: str, body: list[str], crlf: bool = False) -> list[str]:
+    """Replace a section body; inserted lines take the file's line ending (`crlf`) so endings never mix."""
+    start, end = _span(lines, heading)
+    inserted = [""] + [line.rstrip("\r") for line in _block(body)] + [""]
+    return lines[:start] + ([line + "\r" for line in inserted] if crlf else inserted) + lines[end:]
+
+
+def _plain(lines: list[str]) -> list[str]:
+    """Section text for comparison, independent of line endings."""
+    return [line.rstrip("\r") for line in lines]
+
+
+def _body(lines: list[str], heading: str, headings=REQUIRED) -> list[str]:
+    start, end = _span(lines, heading, headings)
+    return _block(lines[start:end])
+
+
+def _shape(path: Path) -> list[str]:
+    """Why an existing report cannot take section-level updates; empty when it can."""
+    from agent_platform_mcp import frontmatter
+    text = path.read_bytes().decode("utf-8")
+    problems = []
+    meta = frontmatter.parse(text)
+    if meta is None:
+        problems.append("front-matter missing")
+    elif not meta.get("status"):
+        problems.append("front-matter has no status")
+    if str((meta or {}).get("artifact_invalid", "")).lower() == "true":
+        problems.append("it is a failed-validation placeholder (artifact_invalid: true)")
+    missing = [heading for heading in REQUIRED if heading not in _index(text.split("\n"), REQUIRED)]
+    if missing:
+        problems.append("missing sections: " + ", ".join(missing))
+    return problems
 
 
 def _author_task(feature, requirements, as_of, parts) -> str:
@@ -69,18 +119,26 @@ def _challenge_task(feature, requirements, as_of, report: Path) -> str:
 
 
 def _run(feature: str, requirements: str, as_of: str, cli: str, dry_run: bool, timeout_sec: int,
-         context: runner.ProjectContext, model: str | None, parts: tuple[str, ...]) -> dict[str, Any]:
+         context: runner.ProjectContext, model: str | None, parts: tuple[str, ...], explicit: bool) -> dict[str, Any]:
     from agent_platform_mcp import frontmatter
     from agent_platform_mcp.tools.feature import safe_path
 
     challenge = parts == ("challenge",)
     directory = runner.feature_directory(feature, context)
     output = directory / REPORT_FILE
+    safe_path(output, context.path)
+    existing = output.is_file()
+    problems = _shape(output) if existing else []
+    # Checked before any CLI runs: a challenge needs the seven-section report, and a partial author run
+    # must not replace a report whose other sections it cannot keep.
+    if challenge and not existing:
+        raise FileNotFoundError(f"counter-review needs an existing {REPORT_FILE}")
+    if problems and (challenge or (explicit and set(parts) != set(AUTHOR_PARTS))):
+        raise ValueError(f"existing {REPORT_FILE} cannot take a section-level update: {'; '.join(problems)}. "
+                         "Run a full author run (all parts) to rewrite it in the current format first.")
+    splice = existing and not problems
     local_context, sources = runner.context_block(feature, context.path)
     if challenge:
-        safe_path(output, context.path)
-        if not output.is_file():
-            raise FileNotFoundError(f"counter-review needs an existing {REPORT_FILE}")
         # Only the shared policy and the report: the work folder's other documents are the author's notes.
         local_context = local_context.split("\n\n# Current Work Metadata", 1)[0]
         sources = [sources[0], str(output)]
@@ -100,31 +158,66 @@ def _run(feature: str, requirements: str, as_of: str, cli: str, dry_run: bool, t
     proc = runner.run_cli(cli, command, context.path, timeout_sec)
     runner.feature_directory(feature, context)
     today = date.today().isoformat()
-    if challenge:
-        body, metadata = stdout_artifacts.prepare(proc.stdout, role=CHALLENGE, feature=feature, exit_code=proc.returncode)
-        result = {"feature": feature, "as_of": as_of, "parts": list(parts), "exit_code": proc.returncode,
-                  "output_path": str(output), **metadata, "stderr_tail": "", "warnings": []}
+    role = CHALLENGE if challenge else "investment"
+    body, metadata = stdout_artifacts.prepare(proc.stdout, role=role, feature=feature, exit_code=proc.returncode)
+    result = {"feature": feature, "as_of": as_of, "parts": list(parts), "exit_code": proc.returncode,
+              "output_path": str(output), **metadata, "stderr_tail": "", "warnings": []}
+    produced = body.rstrip("\n").split("\n")
+    if splice:
         if metadata["artifact_invalid"]:
-            return result | {"summary": "counter-review rejected by format validation; report unchanged"}
-        start, end = _section(body.rstrip("\n"), PART_SECTIONS["challenge"])
-        review = "\n".join(body.rstrip("\n").split("\n")[start:end])
-        current = output.read_text(encoding="utf-8")
-        author = (frontmatter.parse(current) or {}).get("ai_backend")
-        if author == cli:
-            result["warnings"].append(f"counter-review used the author's backend ({cli}); prefer a different one")
-        updated = frontmatter.update(_replace(current, PART_SECTIONS["challenge"], review),
-                                     {"status": "draft", "updated": today, "counter_review_backend": cli})
-        output.write_text(updated, encoding="utf-8")
-        return result | {"summary": runner.preview(review, 400)}
-    body, metadata = stdout_artifacts.prepare(proc.stdout, role="investment", feature=feature, exit_code=proc.returncode)
+            return result | {"summary": "output rejected by format validation; existing report unchanged"}
+        current = output.read_bytes().decode("utf-8")  # no newline translation: kept sections stay byte-for-byte
+        meta = frontmatter.parse(current) or {}
+        lines = current.split("\n")
+        crlf = current.count("\r\n") * 2 > current.count("\n")  # the file's dominant line ending
+        if challenge:
+            review = _body(produced, PART_SECTIONS["challenge"], stdout_artifacts.SECTIONS[CHALLENGE])
+            lines = _put(lines, PART_SECTIONS["challenge"], review, crlf)
+            changes = {"status": "draft", "updated": today, "counter_review_backend": cli}
+            if meta.get("ai_backend") == cli:
+                result["warnings"].append(f"counter-review used the author's backend ({cli}); prefer a different one")
+            summary = runner.preview("\n".join(review), 400)
+        else:
+            changed = []
+            full = set(parts) == set(AUTHOR_PARTS)
+            # A full run rewrites every author section (1-4, 6, 7); a partial run only its parts. Section 5 is never replaced here.
+            targets = [h for h in REQUIRED if h != PART_SECTIONS["challenge"]] if full else [PART_SECTIONS[p] for p in parts]
+            for heading in targets:
+                new = _body(produced, heading)
+                if _plain(new) != _plain(_body(lines, heading)):
+                    changed.append(heading.removeprefix("## "))
+                    lines = _put(lines, heading, new, crlf)
+            review = _plain(_body(lines, PART_SECTIONS["challenge"]))
+            filled = review and [line.strip() for line in review] != [NOT_REVIEWED]
+            if changed and filled:
+                previous = []
+                if review[0].startswith(STALE):  # keep one STALE line; merge the newly changed sections into it
+                    match = re.search(r"바뀐 절: (.*)\. 새 challenge", review[0])
+                    previous = match.group(1).split(", ") if match else []
+                    review = _block(review[1:])
+                merged = list(dict.fromkeys(previous + changed))
+                lines = _put(lines, PART_SECTIONS["challenge"],
+                             [f"{STALE} 이 반대 검토 뒤에 바뀐 절: {', '.join(merged)}. 새 challenge 실행이 필요하다.", ""] + review, crlf)
+                result["warnings"].append("counter-review marked stale: " + ", ".join(changed))
+            changes = {"status": "draft", "updated": today, "ai_backend": cli}
+            if full:
+                changes["as_of"] = as_of
+            elif str(meta.get("as_of")) != as_of:
+                result["warnings"].append(f"as_of {as_of} differs from the report's as_of {meta.get('as_of')}")
+            result["kept_sections"] = [h.removeprefix("## ") for h in REQUIRED if h not in targets]
+            summary = runner.preview("\n".join(produced), 400)
+        output.write_bytes(frontmatter.update("\n".join(lines), changes).encode("utf-8"))
+        return result | {"summary": summary}
+    if existing and metadata["artifact_invalid"]:
+        # An existing report (older layout or placeholder) is never replaced by a failed-validation placeholder.
+        return result | {"error": f"output rejected by format validation; existing {REPORT_FILE} unchanged",
+                         "summary": "existing report unchanged"}
     if not metadata["artifact_invalid"]:
-        body = _replace(body.rstrip("\n"), PART_SECTIONS["challenge"], NOT_REVIEWED) + "\n"
+        body = "\n".join(_put(produced, PART_SECTIONS["challenge"], [NOT_REVIEWED])) + "\n"
     prefix = (f"---\nagent: investment\nfeature: {feature}\nstatus: draft\n"
               f"created: {today}\nupdated: {today}\nas_of: {as_of}\nai_backend: {cli}\n---\n\n")
     output.write_text(stdout_artifacts.metadata_prefix(prefix, metadata) + body, encoding="utf-8")
-    return {"feature": feature, "as_of": as_of, "parts": list(parts), "exit_code": proc.returncode,
-            "output_path": str(output), **metadata, "stderr_tail": "",
-            "summary": runner.preview(body, 400)}
+    return result | {"summary": runner.preview(body, 400)}
 
 
 def run(feature: str, requirements: str, as_of: str, cli: str = "auto", dry_run: bool = False,
@@ -133,7 +226,9 @@ def run(feature: str, requirements: str, as_of: str, cli: str = "auto", dry_run:
     """Write a draft investment report for an explicit YYYY-MM-DD research cutoff.
 
     `parts` selects thesis/strategy/risk (default: all three); unrequested sections say not_reviewed.
-    `["challenge"]` alone fills only the Counter-review section of an existing report.
+    When a valid seven-section report exists, a full run (all three parts) rewrites sections 1-4, 6 and 7
+    and a partial run replaces only its sections, keeping every other section byte-for-byte. Section 5
+    is never rewritten by an author run: when filled and another section changed, it is kept and marked STALE. `["challenge"]` alone fills only the Counter-review section.
     """
     chosen = _parts(parts)
     if not requirements or not requirements.strip():
@@ -145,4 +240,4 @@ def run(feature: str, requirements: str, as_of: str, cli: str = "auto", dry_run:
     context = runner.resolve_project(root)
     return runner.execute(context, feature, "investment", cli, model, dry_run,
         lambda selected_cli, selected: _run(feature, requirements.strip(), as_of, selected_cli, dry_run,
-                                            timeout_sec, context, selected, chosen))
+                                            timeout_sec, context, selected, chosen, parts is not None))

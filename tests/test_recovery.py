@@ -32,6 +32,26 @@ class RecoveryTest(ObservationFixture, unittest.TestCase):
     def start(self):
         return observation.run_start("sample-task", "backend", "codex", root="test-project")["run_id"]
 
+    def test_waiting_run_stays_waiting_when_it_ends_completed(self):
+        # store.py run_ended: a waiting run that ends `completed` keeps `waiting` and its reason; other ends replace it.
+        from agent_platform_mcp import cli
+        from unittest.mock import patch
+        reason = "verification retry budget exhausted"
+        run = self.start()
+        with patch.object(cli, "_print_result"):
+            self.assertEqual(cli.main(["state", "transition", run, "waiting", "--reason", reason]), 0)
+        observation.run_end(run, "completed")
+        with store.open() as db:
+            recorded = db.run(run)
+            self.assertEqual((recorded["outcome"], recorded["state"]), ("completed", "waiting"))
+            self.assertEqual(recorded["control"]["reason"], reason)
+        self.assertNotEqual(recovery.resume(run)["verdict"], "done")
+        failed = self.start()
+        recovery.transition(failed, "waiting", reason)
+        observation.run_end(failed, "failed")
+        with store.open() as db:
+            self.assertEqual(db.run(failed)["state"], "failed")
+
     def test_checkpoint_sequence_and_terminal_transition_guard(self):
         run = self.start()
         first = recovery.checkpoint(run, "implementation", "run verification", decisions=["keep API unchanged"])

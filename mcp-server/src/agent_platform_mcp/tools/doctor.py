@@ -103,7 +103,8 @@ def diagnose(root):
             except (OSError, subprocess.TimeoutExpired):
                 pass
         binaries[name] = item
-    result = {'workspace': str(ctx.path), 'cli': binaries, 'hooks': hooks(ctx.path), 'hosts': hosts(ctx.path)}
+    result = {'workspace': str(ctx.path), 'cli': binaries, 'hooks': hooks(ctx.path), 'hosts': hosts(ctx.path),
+              'config_warnings': config.unsupported_settings()}
     try:
         result['observation'] = observation_status(root)
     except Exception as exc:

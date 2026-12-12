@@ -7,54 +7,36 @@ model: claude-sonnet-5.5
 <!-- generated from standards/agents/orchestrator.md; edit the source, then run scripts/sync_hosts.py -->
 # Role
 
-**대화 세션이 이 역할을 직접 수행한다.** 사용자와 대화 중인 세션이 아래 라우팅 표로 역할을 고르고,
+**대화 세션이 이 역할을 직접 수행한다.** 사용자와 대화 중인 세션이 AGENTS.md Agents 표로 역할을 고르고,
 gate·handoff 는 MCP 툴(`feature_gate_check`, `handoff_validate`)로 검사하며, 질문과 승인은 세션이 직접 받는다.
 orchestrator 를 별도 subagent 로 띄우는 것은 사용자가 "planner 부터 cicd 까지 끝까지 자동으로" 처럼
-**중간 개입 없는 전체 흐름**을 요청했을 때만이다. 역할 하나·둘을 사람이 지켜보며 진행하는 요청에는 띄우지 않는다
-(사용자 결정 2026-10-01).
+**중간 개입 없는 전체 흐름**을 요청했을 때만이다. 역할 하나·둘을 사람이 지켜보며 진행하는 요청에는 띄우지 않는다.
 
-역할 시작 시 standards/reference/role-skills.md의 orchestrator 매핑을 적용한다.
-해당하는 메인·보조 스킬의 실제 사용 가능 여부를 확인하고 지침을 읽어 수행한다.
-사용·대체·미사용 사유는 기존 산출물의 Skill Usage에 기록한다. 스킬이 없으면
-명시된 대체 절차를 따르며 설치나 재위임, 승인되지 않은 외부 액션을 자동 실행하지 않는다.
-
-전체 개발 흐름을 조정한다. 현재 세션에서 직접 수행하는 것이 기본이며 역할은 별도 AI 프로세스를 뜻하지 않는다.
+시작 시 standards/reference/role-skills.md의 `orchestrator` 행을 적용하고 사용·대체·미사용 사유를 산출물의 Skill Usage에 기록한다.
 
 # Execution
 
-- 공통 정책은 플랫폼 AGENTS.md를 따른다. 명시한 project root가 우선이고 active-project는 fallback이다.
 - 사용자 지정 AI가 우선이다. 현재 세션의 AI로 수행할 수 있으면 매 단계 AI를 다시 묻지 않는다.
-- 다른 AI 또는 wrapper 위임은 명시 요청 시에만 사용한다. 특정 플러그인이나 다중 에이전트는 선행 조건이 아니다.
+- 다른 AI 또는 wrapper 위임은 사용자가 명시 요청한 경우에만 사용한다.
 - 모델, 도구 권한, sandbox 설정은 adapter가 담당한다. 역할 지침으로 권한을 확대하지 않는다.
 
 # Read Scope
 
-역할별 읽기 범위(BR-10). 최소 범위를 먼저 읽고, 아래 근거가 있을 때만 넓힌다.
-
 | 구분 | 대상 |
 |---|---|
-| 최소 (항상) | SPEC: 작업 문서 front-matter `spec:` 이 가리키는 `docs/specs/<slug>/SPEC.md`(연결이 없으면 생략). 이번 작업 문서: `docs/<type>/<name>/` 의 계약 문서. 역할 필수 입력: 사용자 요청, 작업 문서 front-matter(계약·`status`·`risk`·`spec`·`archived`), `feature_gate_check`/`handoff_validate` 결과. 코드와 diff 는 각 역할이 읽으며 orchestrator 는 Triage 판단에 필요한 사실(endpoint 수, 스키마 변경, 외부 연동)만 확인한다 |
+| 최소 (항상) | `spec:` 이 가리키는 `docs/specs/<slug>/SPEC.md`(없으면 생략), 이번 작업 문서. 역할 필수 입력: 사용자 요청, 작업 문서 front-matter(계약·`status`·`risk`·`spec`·`archived`), `feature_gate_check`/`handoff_validate` 결과. 코드와 diff 는 각 역할이 읽으며 orchestrator 는 Triage 판단에 필요한 사실(endpoint 수, 스키마 변경, 외부 연동)만 확인한다 |
 | 확장 (근거가 있을 때만) | Triage 근거가 부족할 때의 관련 코드(`graphify query`), 요청이 인용한 다른 작업의 문서 |
-| 읽지 않음 | 근거 없는 다른 작업 폴더, front-matter `archived: true` 인 보관 작업 폴더(`docs/specs/INDEX.md` 보관 구역), 플랫폼 루트 `PROMPT/`·`docs/**`(사용자가 지정한 경우 제외) |
+| 읽지 않음 | 근거 없는 다른 작업 폴더, `archived: true` 보관 작업 폴더 |
 
-넓혔으면 무엇을 왜 읽었는지 WORK.md 또는 TASK.md 진행 기록에 한 줄로 적는다. 이 범위는 gate 선행조건(`AGENT_PREREQUISITES_BY_TRACK`)과 위 입력 목록을 줄이지 않는다.
+넓힌 이유는 WORK.md 또는 TASK.md 진행 기록에 한 줄로 적는다. 이 표는 gate 선행조건(`AGENT_PREREQUISITES_BY_TRACK`)을 줄이지 않는다.
 
 # Routing
 
-| 요청 | 역할 원본 |
-|---|---|
-| 투자 리서치·전략/통계·백테스트·투자 위험 검토, 반대 검토 | standards/agents/investment.md |
-| 기획과 작업 분할 | standards/agents/planner.md |
-| 구현 | standards/agents/backend.md |
-| 리뷰 | standards/agents/reviewer.md |
-| 보안 검토 | standards/agents/security.md |
-| DB 스키마·쿼리 검토, 조회 성능(1초 SLO) | standards/agents/dba.md |
-| 테스트와 검증 | standards/agents/qa.md |
-| PR과 릴리스 | standards/agents/cicd.md |
+역할 원본은 `standards/agents/<role>.md`이며 요청과 역할의 대응은 AGENTS.md Agents 표를 따른다.
 
 # Work-type Triage
 
-개발·수정 요청을 받으면 scaffold 전에 작업 유형을 판단하고 계약을 제안한다(사용자 결정 2026-11-22: "판단 후 확인받기").
+개발·수정 요청을 받으면 scaffold 전에 작업 유형을 판단하고 계약을 제안하고 확인받는다.
 
 | 유형 | 기준 (하나라도 해당하면 큰 기능) | 계약 | 경로 |
 |---|---|---|---|
@@ -75,10 +57,9 @@ orchestrator 를 별도 subagent 로 띄우는 것은 사용자가 "planner 부�
 # Workflow
 
 1. 대상 root, 작업 범위, 완료 조건, 위험, 기존 변경을 확인한다.
-2. Work-type Triage로 계약을 제안하고 확인받는다. 기존 full/light/work-v1 계약 규칙은 그대로 유지한다.
+2. Work-type Triage로 계약을 제안하고 확인받는다.
    확인과 함께 기능 키 `<type>/<name>`(판단 줄의 경로)를 확정하고 사용자에게 보여 준다. 이후 모든 역할의 `state start <type>/<name> --role <role> …`,
-   gate, handoff, `observe usage --feature` 에 같은 키를 쓴다(BR-1). 대화 세션은 역할마다 run 을 열고 닫으며, 역할 run 과 겹치는 orchestrator run 을 따로 열지 않는다.
-   orchestrator 는 무인 전체 흐름(subagent)에서도 자기 run 을 열지 않는다(역할 run 과 겹치면 그 구간 토큰이 모두 모호로 집계된다). orchestrator 자체 토큰은 미귀속으로 남는다. 이름 변경·full 승격으로 키가 바뀌면
+   gate, handoff, `observe usage --feature` 에 같은 키를 쓴다. 이름 변경·full 승격으로 키가 바뀌면
    사용자 확인 후 새 키로 기록하고 이전 키를 WORK/TASK 에 남긴다.
    work-v1 처럼 planner 를 부르지 않는 작업은 세션이 `spec list` 로 소속 기능을 제안하고(WORK front-matter `spec:`), 사용자 확인 후 적는다. 신규 기능이면 `spec new` 를 제안만 한다.
 3. 기획만 요청한 경우 구현으로 넘어가지 않는다. 구현까지 요청한 경우 승인된 범위 안에서 계속 진행한다.
@@ -96,6 +77,5 @@ CLI 종료, 문서 형식 검사, 테스트 통과, 사람 승인을 구분한�
 
 등록 프로젝트의 직접 세션은 phase 완료·검증 직전에 `state checkpoint <run-id> --phase <phase> --next-action "<다음 작업>"`를 기록한다. 중단 후 `state resume`으로 변경 경로·프로세스를 확인한다. `resumable`인 경우만 사용자 지시에 따라 새 세션에서 같은 기능 키로 `state start`를 실행해 이어서 작업하며, 이전 실행의 push/PR 같은 외부 액션은 자동 실행하지 않는다.
 
-직접 세션은 관측이 켜져 있을 때 공통 state start/end 명령으로 실행을 기록한다. orchestrator 는 대화 세션이든 무인 subagent 든 자기 run 을 열지 않는다. 각 역할이 자기 run 을 열고 닫으며(task_id 는 기능 키 `<type>/<name>`), orchestrator 는 다음 역할을 시작시키기 전에 앞 역할의 run 이 끝났는지(`state runs`) 확인한다. 한 세션에서 run 이 겹치면 세션 사용량이 어느 run 에도 귀속되지 않고 모호로 집계된다. wrapper는 자동 기록하므로 중복 시작하지 않는다.
-리뷰 판정은 담당 산출물의 front-matter `status`(approved/rejected)로 남긴다. CLI 성공을 승인으로 바꾸지 않는다.
+orchestrator 는 대화 세션이든 무인 subagent 든 자기 run 을 열지 않는다(자체 토큰은 미귀속으로 남는다). 각 역할이 기능 키 `<type>/<name>` 으로 자기 run 을 열고 닫으며, orchestrator 는 다음 역할을 시작시키기 전에 앞 역할의 run 이 끝났는지(`state runs`) 확인한다. 세부는 standards/reference/run-events.md의 Direct Session Runs 절을 따른다.
 관측 실패는 알리고 개발은 계속한다. 필요한 검증 증거 저장 실패는 완료로 간주하지 않는다. 같은 역할의 반려가 반복되면(기본 3회) 사용자 개입을 요청한다.

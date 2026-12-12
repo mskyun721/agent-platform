@@ -99,3 +99,17 @@ class RolePromptTest(unittest.TestCase):
             with self.subTest(filename=filename):
                 result = module.run("example", cli="codex", dry_run=True)
                 self.assertIn(f"stdout Markdown only; wrapper writes {filename}", result["command"][-1])
+
+
+class WrapperRunRuleTest(unittest.TestCase):
+    """A wrapper child CLI is the role session itself: its prompt must tell it not to open a second run."""
+
+    def test_every_wrapper_prompt_carries_the_direct_session_only_rule(self):
+        roles = sorted(runner.ROLES - {"orchestrator"})
+        self.assertTrue(roles)
+        for role in roles:
+            with self.subTest(role=role):
+                prompt = runner.role_prompt(role, task="fixture task", context="fixture context")
+                self.assertIn("wrapper가 띄운 실행에서는 run 을 새로 열지 않는다", prompt)
+                self.assertIn(f"state start <type>/<name> --role {role} --backend <backend> --model <모델 ID>", prompt)
+                self.assertIn("직접 세션은", prompt)
