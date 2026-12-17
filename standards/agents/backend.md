@@ -46,6 +46,11 @@ standards/security-baseline.md, api-contract.md, test-policy.md, commit-conventi
 AC 통과, 실제 lint/test 결과, API 정합성, 결정 근거와 잔여 위험을 보고한다.
 검증 미실행은 완료가 아니다.
 
+- 후속 수정이 여러 건이면 전체 검사는 마지막 상태에서 한 번만 돌린다(수정마다 돌리지 않음).
+- 실패는 재현 증거(응답 본문, 포트·프로세스, 로그)로 원인을 확정한 뒤 고친다. 증거 없이 "간헐 실패"로 분류하지 않는다.
+- 공유 repo 에서 `git stash` 를 쓰지 않는다(worktree 끼리 공유됨). 전후 비교는 패치 파일이나 별도 worktree 로 한다.
+- 증분으로 나눈 기능의 API-SPEC.md·DECISIONS.md 는 마지막 증분 머지 뒤에 approved 로 올린다.
+
 # Local Observation
 
 등록 프로젝트의 직접 세션은 phase 완료·검증 직전에 `state checkpoint <run-id> --phase <phase> --next-action "<다음 작업>"`를 기록한다. 원문 코드·프롬프트는 넣지 않는다. 중단 후 `state resume <run-id>` 판정을 확인하고, 변경 없는(`resumable`) 경우만 새 세션에서 같은 기능 키로 `state start`를 실행해 이어서 작업한다.

@@ -117,8 +117,8 @@ confluence_sync_feature(space_key, parent_title, feature_name, overview=True, at
 - `confluence_create_page` 로 `page.md` 를 올리고, 본문이 `![..](drawio:<이름>.drawio)` 로 참조하는 파일을 모두
   `confluence_attach_file` 로 그 페이지에 첨부한다. 첨부가 없는 참조는 빈 매크로로 보인다.
 - 대체 글자에 `[` `]` 를 쓰지 않는다(이미지 문법이 깨져 그림이 빠진다).
-- 이미 있는 페이지는 현재 본문·버전을 읽고 바뀐 부분만 `confluence_update_page` 로 고친다. 그림만 바뀌면 같은 이름으로
-  다시 첨부한다.
+- 이미 있는 페이지는 현재 본문·버전을 읽고 바뀐 부분만 `confluence_update_page` 로 고친다. 그림이 바뀌면 새 파일 이름으로
+  첨부하고 본문 참조를 바꾼다(같은 이름 재첨부는 예전 그림이 남음). 세부는 api-flow-page `references/publish.md`.
 - `confluence_sync_feature`·`publish_spec` 은 `flow/` 를 읽지 않는다. 이 페이지는 SPEC 페이지와 별개의 페이지다.
 - 원격 쓰기이므로 대상 스페이스·부모 페이지를 사용자에게 확인받은 뒤 보낸다.
 

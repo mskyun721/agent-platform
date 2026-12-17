@@ -81,7 +81,7 @@
 ## 요청 의미와 조회
 - 스코프는 X-Project-Id/X-Org-Id 헤더로 전달한다. 해당 API에 필요한 헤더를 required로 지정하고 누락은 400이다. body/query 값으로 권한 스코프를 대체하지 않는다.
 - Create와 Update 요청 스키마는 독립 정의한다. PUT은 전체 교체이며 누락 필드 초기화/필수 필드 오류를 명세한다.
-- PATCH는 Update의 필드 의미를 공유하되 부분 수정용 named schema를 둔다. 생략은 유지, 명시 null의 허용/삭제 의미는 별도 정의한다. 중첩 객체 구조를 유지하고 dot-notation을 쓰지 않는다.
+- PATCH는 Update의 필드 의미를 공유하되 부분 수정용 named schema를 둔다. 생략은 유지, 명시 null의 허용/삭제 의미는 별도 정의한다. 저장값과 병합한 결과에 등록과 같은 검증을 적용한다. 중첩 객체 구조를 유지하고 dot-notation을 쓰지 않는다.
 - GET 목록은 page/size, 반복 sort (`createdAt,desc`), 정확 일치 필터, q/searchFields를 명세한다. 지원하지 않는 응답 필드는 제외 사유를 명시한다. 허용 필드를 검증하고 쿼리에 문자열로 직접 삽입하지 않는다.
 - 배열 필터는 CSV 복수형 키(style: form, explode: false) 또는 반복 단수형 키(explode: true) 중 하나를 선택한다. 콤마를 포함하는 값은 반복 키를 사용하고 대괄호 표기는 쓰지 않는다.
 
