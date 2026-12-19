@@ -27,7 +27,7 @@ from agent_platform_mcp.tools import publish as publish_tools
 from agent_platform_mcp.tools import apidog as apidog_tools
 from agent_platform_mcp.tools import skill_packages, skills
 from agent_platform_mcp.tools import observation, state_queries, store
-from agent_platform_mcp.tools import recovery, graph, investment
+from agent_platform_mcp.tools import recovery, graph
 from agent_platform_mcp.tools import spec as spec_tools
 from agent_platform_mcp.tools import spec_publish as spec_publish_tools
 
@@ -329,29 +329,6 @@ def experience_list(root: str | None = None, role: str | None = None, status: st
     """List experience entries (metadata only); approved lessons are summarized in docs/experience/<role>/INDEX.md."""
     from agent_platform_mcp.learning import experience
     return experience.list_entries(root, role, status)
-
-
-@mcp.tool()
-def investment_run(
-    feature: str,
-    requirements: str,
-    as_of: str,
-    cli: str = "auto",
-    dry_run: bool = False,
-    timeout_sec: int = 600,
-    root: str | None = None, model: str | None = None,
-    parts: list[str] | None = None,
-) -> dict[str, Any]:
-    """Draft INVESTMENT-REPORT.md via a read-only CLI toolset; no trading.
-
-    Explicit delegation only. as_of is YYYY-MM-DD; output remains draft.
-    parts: thesis/strategy/risk (default all); unrequested sections say not_reviewed.
-    parts=["challenge"] alone fills only the Counter-review section of an existing report;
-    run it in a fresh session, preferably with a different cli than the author.
-    Format validation does not establish financial accuracy or approval.
-    """
-    return investment.run(feature, requirements=requirements, as_of=as_of, cli=cli,
-                          dry_run=dry_run, timeout_sec=timeout_sec, root=root, model=model, parts=parts)
 
 
 @mcp.tool()

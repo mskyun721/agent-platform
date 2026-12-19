@@ -86,9 +86,9 @@ def start_context(task_id: str, role: str, backend: str | None, context: project
     from agent_platform_mcp.tools.runner import ROLES as RUNNABLE_ROLES
 
     task_id = canonical_feature(task_id)
-    # New runs take runnable roles only; events.ROLES also keeps merged names (quant, investment-risk) so past runs read.
+    # New runs take runnable roles only; events.ROLES also keeps document-only names so past runs read.
     if role not in RUNNABLE_ROLES:
-        raise ValueError("unknown role" if role not in events.ROLES else f"role '{role}' is not runnable; use 'investment'")
+        raise ValueError("unknown role" if role not in events.ROLES else f"role '{role}' is not runnable")
     if point not in (None, *POINT_EVENTS):
         raise ValueError("unknown point event")
     run_id = str(uuid4())

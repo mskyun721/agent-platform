@@ -184,36 +184,12 @@ stale, missing provenance/coverage yields unknown. This is a consistency check o
 cryptographic attestation, approval, or proof of complete extraction. New files outside the manifest require rebuilding.
 
 
-## Investment Research
-
-`investment_run(feature, requirements, as_of, cli="auto", dry_run=False, timeout_sec=600, root=None, model=None, parts=None)`
-은 명시적 외부 CLI 위임 시 사용한다. `as_of`는 YYYY-MM-DD이며 빈 요구사항·잘못된 날짜는 실행 전에 거부한다.
-기존 feature 작업 폴더가 필요하다(`feature_scaffold` 또는 직접 세션으로 생성).
-Codex는 read-only sandbox에서 Markdown만 출력하고 wrapper가 target의
-`INVESTMENT-REPORT.md`를 draft로 저장한다. dry_run은 파일과 CLI 실행을 만들지 않는다.
-형식 오류·비정상 종료 결과는 artifact_invalid로 표시하고 원문을 보관하지 않는다.
-이 검사는 금융 사실·시점·수익률의 자동 검증이 아니다. 직접 세션은 investment 역할 원본을 사용한다.
-보고서는 선택적 입력이며 기존 개발 gate의 필수 산출물에 자동 추가하지 않는다.
-`handoff investment planner`를 사용할 경우 기존 완료 인계의 보고서 승인·정책 조건을 따른다.
-
-### Parts and Counter-review
-
-`investment_run(..., parts=[...])` selects `thesis`, `strategy`, `risk` (default: all three); unrequested
-sections keep their heading and say `not_reviewed`, and the author run always leaves section 5 Counter-review
-as `not_reviewed`. When a seven-section report already exists, a run with all three parts rewrites sections
-1-4, 6 and 7, and a partial run replaces only the requested sections and keeps every other section byte-for-byte.
-No author run overwrites section 5: if another section changed and section 5 is filled, its text stays and gets
-a first line starting with `STALE:`. A report that is not in the seven-section
-shape (an older layout, a failed-validation placeholder, or no front-matter/`status`) is refused before any CLI runs,
-with the problem named, for partial author runs and challenge runs; a full author run rewrites it, and when that
-run's output fails validation the existing file stays unchanged and the result carries `error`. Sections are compared
-without regard to line endings, and inserted lines take the file's line ending. `parts=["challenge"]` alone is the counter-review run: it needs an existing
-INVESTMENT-REPORT.md, gives the child CLI only the shared policy and that report (no other work-folder
-document metadata), replaces only section 5, resets `status` to draft, records `counter_review_backend`,
-and warns when the backend equals the author's `ai_backend`. Run it in a fresh session, preferably with a
-different `cli`. Challenge output may contain no `## ` heading other than section 5. Documents with
-`agent: quant` or `agent: investment-risk` (QUANT-REPORT.md, INVESTMENT-RISK.md) pass gate and listing as
-documents; those names are not runnable roles. my-stock 연결은
-[투자 역할 실행 절차](my-stock-investment-workflow.md)를 따른다.
+## Role Run Models
 
 All role run tools accept optional `model`. Role/project defaults and allowlists follow [backend/model routing](backend-model-routing.md). Explicit cli/model override defaults but never bypass allowlists.
+
+## Document-only Agent Names
+
+Documents with `agent: investment`, `agent: quant` or `agent: investment-risk` (INVESTMENT-REPORT.md,
+QUANT-REPORT.md, INVESTMENT-RISK.md) pass gate and listing as read-only documents. These names are not
+runnable roles: no wrapper, adapter or gate exists for them, and `run_start` refuses them.

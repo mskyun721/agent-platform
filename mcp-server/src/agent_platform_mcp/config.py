@@ -446,15 +446,14 @@ def preferred_cli() -> str:
     return cli if cli in _VALID_CLI else _DEFAULT_CLI
 
 
-VALID_AGENTS = {"planner", "backend", "qa", "cicd", "orchestrator", "reviewer", "security", "dba", "investment"}
-# Roles merged into `investment` (refactor/remove-unused-features). Their existing reports
-# (QUANT-REPORT.md, INVESTMENT-RISK.md) stay valid documents; they are no longer runnable roles.
-LEGACY_DOCUMENT_AGENTS = {"quant", "investment-risk"}
+VALID_AGENTS = {"planner", "backend", "qa", "cicd", "orchestrator", "reviewer", "security", "dba"}
+# Document-only agent names: past reports (INVESTMENT-REPORT.md, QUANT-REPORT.md, INVESTMENT-RISK.md)
+# stay valid documents, but these are not runnable roles and have no gate.
+LEGACY_DOCUMENT_AGENTS = {"investment", "quant", "investment-risk"}
 VALID_STATUSES = {"draft", "review", "approved", "rejected"}
 
 # Artifacts each agent is responsible for producing.
 AGENT_OUTPUTS: dict[str, list[str]] = {
-    "investment": ["INVESTMENT-REPORT.md"],
     "planner": ["PRD.md", "TASK.md"],
     "backend": ["API-SPEC.md", "DECISIONS.md"],
     "reviewer": ["REVIEW.md"],
@@ -466,7 +465,7 @@ AGENT_OUTPUTS: dict[str, list[str]] = {
 
 # Prerequisite artifacts that must be `approved` before a given agent can start.
 AGENT_PREREQUISITES: dict[str, list[str]] = {
-    "planner": [], "investment": [],
+    "planner": [],
     "backend": ["PRD.md", "TASK.md"],
     "reviewer": ["PRD.md", "API-SPEC.md", "DECISIONS.md"],
     "security": ["PRD.md", "API-SPEC.md", "DECISIONS.md"],
@@ -489,7 +488,7 @@ AGENT_PREREQUISITES: dict[str, list[str]] = {
 # need PRD + REVIEW instead of the full 7-document chain.
 LIGHT_TRACK_PREFIXES: tuple[str, ...] = ("fix/", "hotfix/")
 AGENT_PREREQUISITES_LIGHT: dict[str, list[str]] = {
-    "planner": [], "investment": [],
+    "planner": [],
     "backend": ["PRD.md"],
     "reviewer": ["PRD.md"],
     "security": ["PRD.md"],
@@ -509,7 +508,7 @@ AGENT_PREREQUISITES_BY_TRACK = {
     "full": AGENT_PREREQUISITES,
     "light": AGENT_PREREQUISITES_LIGHT,
     "work": {
-        "planner": [], "investment": [], "backend": ["WORK.md"], "reviewer": ["WORK.md"],
+        "planner": [], "backend": ["WORK.md"], "reviewer": ["WORK.md"],
         "security": ["WORK.md"], "dba": ["WORK.md"], "qa": ["WORK.md", "REVIEW.md", "DB-REVIEW.md"],
         "cicd": ["WORK.md", "REVIEW.md", "DB-REVIEW.md"],
     },

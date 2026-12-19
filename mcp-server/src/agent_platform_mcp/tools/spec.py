@@ -36,7 +36,7 @@ SPECS_DIR = ("docs", "specs")
 SPEC_FILE = "SPEC.md"
 PRIMARY_DOCS = ("WORK.md", "PRD.md")  # where a work item's `spec` / `archived` is read
 # Work-item folders `feature-archive` may change: the branch types of standards/commit-convention.md
-# (feat → features) plus `research` (investment roles). `specs`, `experience`, `db`... are refused.
+# (feat → features) plus `research` (research documents). `specs`, `experience`, `db`... are refused.
 WORK_TYPES = ("features", "fix", "hotfix", "refactor", "research")
 
 

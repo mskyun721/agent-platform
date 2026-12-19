@@ -32,7 +32,7 @@ REGISTRY = Path(".agent-projects.json")
 AGENT_CONFIG = Path(".agent-config.json")
 AGENTS_DIR = Path(".claude/agents")
 _MODEL_LINE = re.compile(r"^model:[ \t]*\S+[ \t]*$", re.M)
-ROLES = ("orchestrator", "planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment")
+ROLES = ("orchestrator", "planner", "backend", "reviewer", "security", "dba", "qa", "cicd")
 MARKER = "<!-- generated from standards/agents/{role}.md; edit the source, then run scripts/sync_claude_settings.py --agents-only -->"
 _FM = re.compile(r"\A---\r?\n.*?\r?\n---(?:\r?\n|$)", re.S)
 

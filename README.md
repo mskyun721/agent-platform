@@ -146,7 +146,7 @@ agent-platform/
 ├── .gemini/ .github/agents/   # Gemini·Copilot adapter (scripts/sync_hosts.py 가 생성)
 ├── .codex/hooks.json          # Codex graphify·Stop hook (로컬 생성물, gitignore. sync 가 없으면 만든다)
 ├── .claude/skills/ .agents/skills/   # 설치된 스킬 (생성물, gitignore. graphify 만 추적)
-├── standards/agents/          # 역할 지침 원본 8개 (orchestrator planner backend reviewer security dba qa cicd) + investment
+├── standards/agents/          # 역할 지침 원본 8개 (orchestrator planner backend reviewer security dba qa cicd)
 ├── standards/*.md             # 대상 프로젝트 코딩·API·테스트·보안·커밋 표준
 ├── standards/reference/       # 운영 레퍼런스 (mcp-tools, run-recovery, skill-management …)
 ├── templates/                 # 산출물 템플릿 (PRD TASK WORK API-SPEC FLOW DECISIONS REVIEW …)
@@ -442,7 +442,7 @@ apa handoff backend reviewer refactor/my-change --root "$PWD" --verify-profile p
 > /handoff qa payment-cancel
 ```
 
-라우팅·phase 분할·인계 게이트는 대화 세션이 직접 수행한다. `orchestrator` subagent 는 "처음부터 끝까지 자동으로" 같은 무인 전체 흐름 요청에만 뜬다. subagent 모델은 `.agent-config.json` `role_tiers` × `model_tiers` 에서 정해진다(planner/backend/reviewer/security/dba/investment = high = opus, qa·cicd·orchestrator = mid = sonnet). 역할별 표는 §13 아래 "역할별 스킬·모델" 을 본다.
+라우팅·phase 분할·인계 게이트는 대화 세션이 직접 수행한다. `orchestrator` subagent 는 "처음부터 끝까지 자동으로" 같은 무인 전체 흐름 요청에만 뜬다. subagent 모델은 `.agent-config.json` `role_tiers` × `model_tiers` 에서 정해진다(planner/backend/reviewer/security/dba = high = opus, qa·cicd·orchestrator = mid = sonnet). 역할별 표는 §13 아래 "역할별 스킬·모델" 을 본다.
 
 ### Gemini CLI · Copilot CLI 에서
 
@@ -775,7 +775,7 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | `gate-check <name> [--root] [--agent] [--verify] [--verify-profile] [--risk-base]` | 게이트. 실패 시 exit 1 |
 | `handoff <from> <to> <name> [--root] [--purpose] [--verify/--no-verify] [--verify-profile] [--risk-base]` | 인계 검증 |
 | `list-artifacts <name> [--root]` | 문서 목록·status |
-| `run <role> <name> [--ai auto\|claude\|codex\|gemini\|copilot] [--model] [--root] [--requirements] [--action] [--scope] [--focus] [--as-of] [--timeout-sec] [--dry-run]` | 다른 AI 로 역할 위임 실행 (명시 요청 시) |
+| `run <role> <name> [--ai auto\|claude\|codex\|gemini\|copilot] [--model] [--root] [--requirements] [--action] [--scope] [--focus] [--timeout-sec] [--dry-run]` | 다른 AI 로 역할 위임 실행 (명시 요청 시) |
 | `project-add <path\|git-url> [--project-id] [--into] [--default]` | 대상 등록 (URL 은 첫 workspace 에 clone) |
 | `project-workspace add\|remove\|list` | workspace 관리 (CLI 전용) |
 | `project-migrate [--dry-run]` | `.active-project`·env 값을 레지스트리로 이전 |
@@ -796,7 +796,7 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 |---|---|
 | 플랫폼 | `feature_scaffold` `feature_list_artifacts` `feature_gate_check` `feature_render_view` `handoff_validate` `project_init` `standards_read` `standards_list` `hello` |
 | 프로젝트 | `project_register` `project_list` `project_use` `project_rebind` `project_unregister` |
-| 역할 wrapper (cli: auto\|claude\|codex\|gemini\|copilot, 다른 AI 위임 시에만) | `plan_run` `backend_run` `review_run` `audit_run` `qa_run` `release_run` `investment_run` |
+| 역할 wrapper (cli: auto\|claude\|codex\|gemini\|copilot, 다른 AI 위임 시에만) | `plan_run` `backend_run` `review_run` `audit_run` `qa_run` `release_run` |
 | 실행 기록 | `run_start` `run_end` `run_heartbeat` `run_checkpoint` `run_resume` `runs_list` `usage_summary` |
 | 관측 (§9a) | `observe_status` `observe_efficiency` `usage_report` `observe_collect` `observe_capture` `doctor` `otel_collector` `otel_summary` |
 | 스킬 | `skill_add` `skill_list` `skill_enable` `skill_disable` `skill_remove` |
@@ -815,7 +815,7 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | `preferred_cli` | `codex` | wrapper `cli="auto"` 의 fallback |
 | `cli_models` | `{}` | 외부 CLI 모델 핀 (`release_run(model=)` 등) |
 | `model_tiers` | high/mid/low × claude(`opus`/`sonnet`/`haiku`)·copilot(`claude-opus-5.5`/`claude-sonnet-5.5`/`claude-haiku-5.5`)·gemini(`auto`/`auto`/`flash-lite`), codex 미지정 | tier 별 backend 모델. `scripts/models_refresh.py` 로 로컬 카탈로그와 비교 |
-| `role_tiers` | planner·backend·reviewer·security·dba·investment high, qa·cicd·orchestrator mid | 역할 → tier. Claude subagent·Copilot agent `model:` 과 wrapper 기본 모델의 출처 |
+| `role_tiers` | planner·backend·reviewer·security·dba high, qa·cicd·orchestrator mid | 역할 → tier. Claude subagent·Copilot agent `model:` 과 wrapper 기본 모델의 출처 |
 | `host_models` | `{gemini:{}, copilot:{}}` | 선택적 역할별 핀 (`{host: {role: model}}`), tier 보다 우선. copilot 은 `.github/agents` model 에도 반영 |
 | `claude_models` | 없음 (legacy) | 있으면 Claude 역할별 핀으로 tier 보다 우선 (하위 호환) |
 | `verify_profiles` | platform, gradle, pytest | `{argv, cwd, timeout_sec, scope{acs}}` |
@@ -839,7 +839,6 @@ uv --directory mcp-server run python ../evals/summarize.py --regress --baseline 
 | reviewer | reviewer.md 직접 리뷰 절차 | graphify, verification-before-completion, receiving-code-review | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | security | security.md 감사 절차 | security-scan, ai-red-team, app-pentest, graphify, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | dba | dba.md 스키마·쿼리 검토 | whodb-dba, graphify, verification-before-completion, systematic-debugging | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
-| investment | investment.md 근거·전략·위험 검토, 반대 검토 | graphify, pdf-analyze, verification-before-completion | high | opus | claude-opus-5.5 | CLI 기본값 | auto |
 | qa | verification-before-completion | systematic-debugging, graphify | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
 | cicd | verification-before-completion | finishing-a-development-branch(점검 절차만) | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
 | orchestrator | 공통 역할 라우팅(내장) | verification-before-completion | mid | sonnet | claude-sonnet-5.5 | CLI 기본값 | auto |
@@ -873,59 +872,7 @@ CLI 기본값(`~/.codex/config.toml` 의 `model`)을 쓴다. 스킬 원본은 `s
 Internal use. 팀 표준에 맞춰 수정·확장한다.
 
 
-## 투자 리서치 에이전트 (`investment`)
-
-종목·시장·전략의 출처와 반대 근거, 백테스트의 시점·비용·체결 한계를 검토하고
-`docs/<type>/<name>/INVESTMENT-REPORT.md`를 작성한다. 개발 제안은 planner에 전달한다.
-[역할 지침](standards/agents/investment.md), [보고서 템플릿](templates/INVESTMENT-REPORT.md),
-[투자 개발 기준](standards/reference/investment-development.md)을 함께 사용한다.
-
-현재 세션에 바로 요청할 수 있다:
-
-```text
-investment 역할로 research/strategy-review를 검토해줘.
-root는 /path/to/my-stock, 기준일은 2026-09-23.
-현재 전략과 백테스트의 근거·반대 근거·시점 누출 가능성을 조사하고 개발 인수 기준을 작성해줘.
-```
-
-다른 CLI에 명시적으로 위임할 때만 아래 wrapper를 사용한다. `apa`는 앞서 설정한 CLI 별칭이다.
-`--root`는 허용된 경로 또는 등록된 project_id이고 `my-stock` ID는 등록된 경우에 사용한다.
-
-```bash
-apa new-feature research/strategy-review --root my-stock
-apa run investment research/strategy-review --root my-stock --as-of 2026-09-23 --requirements "전략 근거와 백테스트 시점·비용·체결 검토" --dry-run
-# 명시적으로 실행하려면 위 명령에서 --dry-run을 제거한다.
-```
-
-기존 작업 폴더라면 new-feature를 반복하지 않는다. 기본 scaffold는 PRD/TASK를 생성하며,
-투자 보고서는 investment 실행이 추가한다. 직접 세션은 보고서만 작성할 수도 있다.
-MCP는 `investment_run(feature, requirements, as_of, root=...)`를 제공한다.
-wrapper는 read-only sandbox로 분석하고 부모 프로세스가 보고서를 저장한다.
-Claude adapter는 파일 조회·보고서 작성·웹 조회 도구를 사용하며 Bash와 주문 도구를 등록하지 않는다.
-
-보고서는 항상 draft에서 시작한다. 형식 검사는 금융 주장의 진위를 검증하지 않으며
-READY도 거래 승인이 아니다. 조회 도구·자료가 없으면 INSUFFICIENT/ERROR로 기록한다.
-제품 코드 변경·브로커 주문·자동 실거래 전환은 이 역할의 범위에 포함되지 않는다.
-기존 planner/backend/reviewer/security/qa 흐름에 투자 보고서를 필수로 강제하지 않는다.
-
-### 한 보고서의 세 관점과 반대 검토
-
-`investment` 역할 하나가 `INVESTMENT-REPORT.md` 하나에 근거·논거(thesis), 전략·통계(strategy),
-노출·시나리오·통제(risk)를 나눠 쓴다. 요청 관점은 `parts`(CLI `--parts thesis strategy risk`)로 고르고,
-요청하지 않은 절은 제목을 남기고 `not_reviewed` 로 둔다. 보고서가 이미 있으면 세 관점 모두 요청한 실행은 Counter-review(5절)를 뺀 모든 절을 새로 쓰고, 일부 관점 실행은 요청한 절만 바꾸며 요약·인계·Skill Usage 등 나머지 절은 그대로 둔다. 어느 쪽이든 5절은 작성 실행이 덮어쓰지 않는다. 다른 절이 바뀌었고 5절이 채워져 있으면 그 내용은 남기고 첫 줄에 `STALE:` 표시를 붙이므로 challenge 를 다시 실행한다. 현재 일곱 절 형식이 아닌 보고서(이전 형식, 형식 오류 placeholder)는 일부 관점 실행과 challenge 를 CLI 실행 전에 거부하므로 먼저 전체 관점 실행으로 다시 쓴다. 전략·통계 절은 백테스트 검증 항목에 **평가 구간 길이·포함 레짐 수·
-구간 선택 근거**를 요구한다. 선택 근거가 없으면 결과를 한계로 표시하고 짧거나 단일 레짐
-구간의 성과를 일반화하지 않는다. 외부 연구를 인용할 때는 평가 구간·표본·기준선·비용 가정을
-함께 적고, 본문과 표가 다르면 단위·각주·정정본을 확인한 뒤 미해결 불일치를 표시한다
-(`standards/reference/investment-development.md`).
-
-**Counter-review**(5절)는 작성자가 채우지 않는다. 새 세션의 별도 실행이 보고서와 인용 출처만 받아 채운다.
-가능하면 작성자와 다른 backend 로 `investment_run(..., cli=<다른 backend>, parts=["challenge"])`
-(CLI `run investment <feature> --parts challenge --ai <backend>`)를 쓴다. challenge 실행은 5절만 바꾸고
-보고서를 draft 로 되돌리며, 작성자와 같은 backend 면 경고를 낸다.
-전략·통계 검토는 qa의 테스트 실행을, 위험 검토는 security의 소프트웨어 보안 감사를 대체하지 않는다.
-`QUANT-REPORT.md`·`INVESTMENT-RISK.md`(`agent: quant`, `agent: investment-risk`)는 gate·목록에서 유효한 읽기 전용 문서이며 새로 만들지 않는다. 그 두 이름으로는 역할을 실행하지 않는다.
-[my-stock 실행 요청문과 연결 절차](standards/reference/my-stock-investment-workflow.md)를 참고한다.
-
+## 부록
 
 ### ECC 기반 추가 스킬
 

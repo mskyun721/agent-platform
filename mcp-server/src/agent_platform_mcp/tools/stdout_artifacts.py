@@ -7,18 +7,11 @@ BANNER_PATTERNS = (
     re.compile(r"^\s*(?:OpenAI Codex|Claude Code|codex-cli) v?\d[^\n]*$", re.I),
 )
 SECTIONS = {
-    "investment": ("## 1. Summary", "## 2. Evidence, Thesis and Counterevidence", "## 3. Strategy and Statistics",
-                   "## 4. Risk: Exposure, Scenarios, Controls", "## 5. Counter-review", "## 6. Development Handoff",
-                   "## 7. Skill Usage"),
-    # A counter-review run returns only this section; tools.investment splices it into the existing report.
-    "investment-challenge": ("## 5. Counter-review",),
     "reviewer": ("## 1. Summary", "## 2. Findings", "## 3. Positive", "## 4. Action Items"),
     "security": ("## 1. Risk Level", "## 2. Findings", "## 3. Checklist", "## 4. Recommendations"),
     "dba": ("## 1. Summary", "## 2. Query Complexity", "## 3. Schema and Indexes", "## 4. Findings", "## 5. Action Items"),
 }
-# Profiles whose output may contain no `## ` heading besides the required ones (a spliced section must be whole).
-EXCLUSIVE = {"investment-challenge"}
-TITLES = {"investment": "INVESTMENT REPORT", "investment-challenge": "INVESTMENT COUNTER-REVIEW", "reviewer": "REVIEW", "security": "SECURITY AUDIT", "dba": "DB REVIEW"}
+TITLES = {"reviewer": "REVIEW", "security": "SECURITY AUDIT", "dba": "DB REVIEW"}
 
 
 def _mask(text: str) -> str:
@@ -34,7 +27,6 @@ def outside_fences(lines: list[str]) -> tuple[list[tuple[int, str]], str | None]
     """(index, right-stripped line) for every line outside code fences, and the still-open fence.
 
     The single heading rule: trailing spaces and CR are ignored, fenced lines never count.
-    Validation and section splicing (tools.investment) both use it.
     """
     found = []
     fence = None
@@ -64,9 +56,6 @@ def prepare(stdout: str, *, role: str, feature: str, exit_code: int) -> tuple[st
     visible, fence = outside_fences(lines)
     headings = {line for _, line in visible}
     reasons = [f"missing heading: {heading}" for heading in required if heading not in headings]
-    if role in EXCLUSIVE:
-        reasons += [f"unexpected heading: {line}" for _, line in visible
-                    if line.startswith("## ") and line not in required]
     if exit_code:
         reasons.append("CLI exited unsuccessfully")
     if fence is not None:

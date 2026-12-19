@@ -128,10 +128,9 @@ class HostSyncTest(unittest.TestCase):
     def test_copilot_agents_keep_claude_tool_restrictions(self):
         import sync_hosts
         files = sync_hosts.render(self.repo())
-        investment = files[Path(".github/agents/investment.agent.md")]
-        header = investment.split("---", 2)[1]
-        self.assertIn('tools: ["read", "edit", "search", "web", "agent-platform/experience_add"]', header)
-        self.assertNotIn("execute", header)
+        planner = files[Path(".github/agents/planner.agent.md")].split("---", 2)[1]
+        self.assertIn('"agent-platform/plan_run"', planner)
+        self.assertNotIn("execute", planner)
         reviewer = files[Path(".github/agents/reviewer.agent.md")].split("---", 2)[1]
         self.assertIn('"execute"', reviewer)
         self.assertIn('"agent-platform/review_run"', reviewer)

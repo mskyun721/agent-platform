@@ -11,10 +11,10 @@ from agent_platform_mcp.tools import audit, backend, feature, handoff, plan, pro
 from agent_platform_mcp.tools import observation, state_queries, store
 from agent_platform_mcp.backends import NAMES
 from agent_platform_mcp.tools import recovery
-from agent_platform_mcp.tools import profile_review, graph, investment
+from agent_platform_mcp.tools import profile_review, graph
 from agent_platform_mcp.tools import spec as spec_tools
 
-VALID_RUN_AGENTS = {"planner", "backend", "reviewer", "security", "dba", "qa", "cicd", "investment"}
+VALID_RUN_AGENTS = {"planner", "backend", "reviewer", "security", "dba", "qa", "cicd"}
 VALID_AI = {"auto", *NAMES}
 SPEC_SKIPPED_EXIT = 3  # publish --spec/--spec-index: skipped with a reason, nothing sent (Review 4b L-4)
 
@@ -27,14 +27,6 @@ def _run_agent(args: argparse.Namespace) -> dict[str, Any]:
     ai = args.ai
     if ai not in VALID_AI:
         raise ValueError(f"--ai must be one of {sorted(VALID_AI)}")
-
-    if args.agent == "investment":
-        if not args.requirements or not args.as_of:
-            raise ValueError(f"--requirements and --as-of are required for {args.agent}")
-        return investment.run(args.feature, requirements=args.requirements, as_of=args.as_of, cli=ai, model=args.model,
-                              dry_run=args.dry_run, timeout_sec=args.timeout_sec, root=args.root, parts=args.parts)
-    if args.parts:
-        raise ValueError("--parts applies only to investment")
 
     if args.agent == "planner":
         if not args.requirements:
@@ -299,9 +291,6 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--model", help="Explicit model for the selected backend")
     run_parser.add_argument("--ai", choices=sorted(VALID_AI), default="auto")
     run_parser.add_argument("--requirements")
-    run_parser.add_argument("--as-of", help="Investment research cutoff date (YYYY-MM-DD)")
-    run_parser.add_argument("--parts", nargs="+", choices=["thesis", "strategy", "risk", "challenge"],
-                            help="Investment review parts (default thesis strategy risk); challenge alone = counter-review")
     run_parser.add_argument("--action", default="all")
     run_parser.add_argument("--scope", default="all")
     run_parser.add_argument("--focus", default="all")

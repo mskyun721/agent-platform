@@ -11,7 +11,6 @@
 | 역할 | 메인 | 보조와 적용 조건 |
 |---|---|---|
 | orchestrator | 역할 절차 | 요청된 스킬 정리는 skill-stocktake; 명시적 회고·학습 요청은 continuous-learning-v2 |
-| investment | 역할 절차 | 논문·공시 PDF 분석은 pdf-analyze; 기준은 standards/reference/investment-development.md |
 | planner | 요구사항이 불명확하면 brainstorming, 계획 작성에는 writing-plans | 서비스 흐름은 PRD §6 텍스트/mermaid(drawio-skill 미사용); 소속 기능 제안은 플랫폼 CLI `spec list`(스킬 아님); 새 의존성·통합 도입 전 search-first; 지침·스킬 변경 전후 효과 평가는 eval-harness |
 | backend | 기능 구현은 test-driven-development, 버그/실패 재현은 systematic-debugging | 승인 계획 실행은 executing-plans; 흐름 수정은 drawio-skill; 리뷰 대응은 receiving-code-review; 단순화는 ponytail(lite); 새 의존성·통합 도입 전 search-first |
 | reviewer | 역할 절차 | 리뷰 피드백 검토 시 receiving-code-review. requesting-code-review 는 리뷰 요청 절차이므로 메인으로 쓰지 않는다. 요청된 스킬 정리는 skill-stocktake; 명시적 회고·학습 요청은 continuous-learning-v2 |

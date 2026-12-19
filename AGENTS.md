@@ -59,7 +59,6 @@ scaffold/gate/handoff 같은 플랫폼 동작을 재사용할 때만 쓴다(도�
 | Agent | 역할 | 산출물 |
 |---|---|---|
 | `orchestrator` | 라우팅·handoff·질문 — 대화 세션이 직접 수행. subagent 는 무인 전체 흐름 요청에만 | - |
-| `investment` | 투자 근거·반대 근거, 전략·통계·백테스트, 노출·손실 시나리오·통제 검토와 별도 실행의 반대 검토 | `INVESTMENT-REPORT.md` |
 | `planner` | 요구사항/작업계획·API | `PRD.md`, `TASK.md`, `API-SPEC.md`, API 변경 시 `openapi.yaml` |
 | `backend` | 구현·테스트·문서화 | 대상 프로젝트 코드, `API-SPEC.md`, `DECISIONS.md` |
 | `reviewer` | 구현 코드 리뷰 | `REVIEW.md` |
@@ -92,7 +91,6 @@ scaffold/gate/handoff 같은 플랫폼 동작을 재사용할 때만 쓴다(도�
 ## References
 
 - Workflow: `workflows/feature-flow.md`, `workflows/hotfix-flow.md`
-- Investment research: `standards/reference/investment-development.md`
 - Backend phases: `standards/reference/backend-phase-flow.md`
 - Release policy: `standards/reference/cicd-release-policy.md`
 - MCP tools: `standards/reference/mcp-tools.md`
