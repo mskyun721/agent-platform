@@ -715,7 +715,11 @@ root에는 등록 project_id도 가능하다. `paths`는 변경한 프로젝트 
 플랫폼 자체의 코드 탐색에도 Graphify를 사용한다. Claude/Codex용 스킬은
 `.claude/skills/graphify/`, `.agents/skills/graphify/`에 있으며, 저장된 hook 명령을
 실행하려면 `graphify` CLI가 PATH에 있어야 한다. `.claude/settings.json`의
-`hook-guard`와 `.codex/hooks.json`의 `hook-check` 설정을 함께 관리한다. `.codex/hooks.json`은
+`hook-guard`와 `.codex/hooks.json`의 `hook-check` 설정을 함께 관리한다. `.claude/settings.json`의 `hook-guard` 항목은
+`scripts/sync_claude_settings.py`가 래퍼(`scripts/hooks/graphify_guard.py`)로 바꿔 둔다. 래퍼는 검색 도구(grep·find 등)가
+파일을 직접 찾고 대상이 이 checkout 안일 때만 안내를 내며, 다른 명령의 출력을 거르는 경우(`git log | grep`)와
+다른 저장소 검색에는 내지 않는다. `graphify claude install`을 다시 실행해 원래 항목으로 돌아가면
+`python3 scripts/sync_claude_settings.py --agents-only`를 실행한다(세션 시작 시에도 자동 실행). `.codex/hooks.json`은
 로컬 생성물(gitignore)이며 없으면 `scripts/sync_claude_settings.py`가 `hook-check` 항목을 넣어 만든다.
 `graphify-out/`은 로컬 생성물이므로 Git에 포함하지 않는다.
 

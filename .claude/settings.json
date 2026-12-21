@@ -34,8 +34,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "graphify hook-guard search",
-            "timeout": 10
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/scripts/hooks/graphify_guard.py\" search"
           }
         ]
       },
@@ -44,8 +44,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "graphify hook-guard read",
-            "timeout": 10
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/scripts/hooks/graphify_guard.py\" read"
           }
         ]
       },

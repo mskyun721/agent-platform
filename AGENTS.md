@@ -31,7 +31,7 @@ agent-platform은 Claude Code·Codex·Gemini CLI·Copilot CLI 실행 backend와 
 사용자가 agent-platform 을 언급하지 않아도 이 repo 에서 시작한 세션은 항상 적용한다. 코드 수정뿐 아니라
 문서·다이어그램·분석·조사 요청에도 동일하다.
 
-- 코드/문서를 읽기 전에 아래 graphify 절을 따른다.
+- 코드/문서를 읽기 전에 아래 graphify 절을 따른다. 대상 파일이 이미 정해진 1~2개 수정이면 그래프 조회를 생략한다.
 - 작업·역할 시작 전 `standards/reference/role-skills.md` 에서 해당 역할의 스킬을 확인해 조건에 맞는 것만 쓴다.
   쓰지 않으면 사유를 밝히고, 미설치·미노출 스킬을 사용했다고 주장하지 않는다. 실제 사용은 역할 산출물의
   Skill Usage 에 기록한다. 스킬은 공통 정책·승인 범위·도구 권한을 바꾸지 않는다.

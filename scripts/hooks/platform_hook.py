@@ -220,7 +220,7 @@ def handle(data):
             if not (ROOT / '.env').is_file() or not installed:
                 return note(event, 'agent-platform is not set up in this checkout. Tell the user to run '
                             '`./scripts/setup.sh` (see standards/reference/getting-started.md) before using MCP tools or skills.')
-            return note(event, 'Use only task-relevant context and role skills; graphify first, then bounded retrieval if needed. '
+            return note(event, 'Use only task-relevant context and role skills; graphify first for code exploration (skip it when the one or two target files are already known), then bounded retrieval if needed. '
                         'Inspect measured usage with observe efficiency --root <explicit-root>. Keep required verification; never infer token savings.')
     elif event == 'PostToolUse':
         value = (data.get('tool_input') or {}).get('file_path')

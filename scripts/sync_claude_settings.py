@@ -9,7 +9,8 @@
   A registry that exists but cannot be parsed is an error, never an env fallback.
 - models: .agent-config.json `role_tiers` x `model_tiers.<tier>.claude`, then the legacy per-role
   `claude_models` overrides -> `model:` in .claude/agents/<role>.md
-- hooks: the Stop/SessionEnd `observe collect` launcher and the `observe_capture`/`publish_spec` PreToolUse guards in the
+- hooks: the Stop/SessionEnd `observe collect` launcher, the `observe_capture`/`publish_spec` PreToolUse guards and the
+  graphify guard wrapper (replacing a raw `graphify hook-guard` entry in place, never added when absent) in the
   tracked .claude/settings.json, and the Codex Stop launcher (absolute, quoted path) in the local, ignored
   .codex/hooks.json (created with the default graphify `hook-check` + Stop entries when missing)
 """
@@ -150,6 +151,14 @@ PLATFORM_HOOK = [{"type": "command", "timeout": 10,
 CAPTURE_GUARD = {"matcher": "mcp__agent-platform__observe_capture", "hooks": PLATFORM_HOOK}
 PUBLISH_SPEC_GUARD = {"matcher": "mcp__agent-platform__publish_spec", "hooks": PLATFORM_HOOK}
 MCP_GUARDS = (CAPTURE_GUARD, PUBLISH_SPEC_GUARD)
+# `graphify claude install` writes raw `graphify hook-guard <mode>` entries; the wrapper narrows them to
+# calls that explore this checkout (scripts/hooks/graphify_guard.py).
+GRAPHIFY_GUARD_SCRIPT = "scripts/hooks/graphify_guard.py"
+# Raw (`graphify hook-guard search`, also with an absolute or quoted binary path) or already wrapped; trailing
+# options such as `--strict` are kept.
+# A command that starts with anything else (an env prefix, `echo ...`) is left as it is.
+_GRAPHIFY_GUARD = re.compile(
+    r"""^\s*(?:(?:"[^"]*/|'[^']*/|\S*/)?graphify["']?\s+hook-guard|python3\s+\S*graphify_guard\.py["']?)\s+((?:search|read)\b.*)$""")
 CODEX_HOOKS = Path(".codex/hooks.json")  # local, ignored: it holds this checkout's absolute path
 # Created only when .codex/hooks.json is missing; an existing file keeps its other entries as they are.
 CODEX_DEFAULT_HOOKS = {"PreToolUse": [{"matcher": "Bash",
@@ -159,6 +168,20 @@ CODEX_DEFAULT_HOOKS = {"PreToolUse": [{"matcher": "Bash",
 def _is_collect(entry: Any) -> bool:
     return isinstance(entry, dict) and any(isinstance(hook, dict) and COLLECT_SCRIPT in str(hook.get("command"))
                                            for hook in entry.get("hooks") or [])
+
+
+def _wrap_graphify_guard(entry: Any) -> Any:
+    """Point graphify guard hooks at the wrapper; other hooks in the entry and every other key are kept."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+        return entry
+
+    def wrap(hook: Any) -> Any:
+        found = _GRAPHIFY_GUARD.match(hook["command"]) if isinstance(hook, dict) and isinstance(hook.get("command"), str) else None
+        if not found:
+            return hook
+        return {**hook, "command": f'python3 "${{CLAUDE_PROJECT_DIR}}/{GRAPHIFY_GUARD_SCRIPT}" {found.group(1).strip()}'}
+
+    return {**entry, "hooks": [wrap(hook) for hook in entry["hooks"]]}
 
 
 def sync_project_hooks(repo: Path, *, check: bool = False) -> list[str]:
@@ -179,6 +202,7 @@ def sync_project_hooks(repo: Path, *, check: bool = False) -> list[str]:
         hooks[event] = [*entries, COLLECT_HOOK]
     generated = {guard["matcher"] for guard in MCP_GUARDS}
     guards = [e for e in hooks.get("PreToolUse") or [] if not (isinstance(e, dict) and e.get("matcher") in generated)]
+    guards = [_wrap_graphify_guard(e) for e in guards]
     hooks["PreToolUse"] = [*guards, *MCP_GUARDS]
     return _write_json(path, text, data, check)
 
